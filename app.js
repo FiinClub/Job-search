@@ -69,7 +69,7 @@ const fresh=()=>({version:1,active:0,profiles:[blankProfile(1),blankProfile(2)],
 let state=fresh();try{const saved=JSON.parse(localStorage.getItem("financepath-v1")||"null");if(saved&&saved.version===1){state={...fresh(),...saved};state.profiles=state.profiles.slice(0,2).map((p,i)=>({...blankProfile(i+1),...p}));state.drafts=state.drafts.slice(0,2).map(d=>({...blankDraft(),...d}));if(state.profiles.length!==2||state.drafts.length!==2)state=fresh()}}catch{}
 let route="studio",modal=null,mobile=false,loading=false,filter={q:"",city:"All Germany",type:"All types",domain:"All domains",sort:"Recommended"},trackerFilter="All statuses",profileTab=0,trackerAll=false;
 const p=()=>state.profiles[state.active],d=()=>state.drafts[state.active],person=i=>state.profiles[i].name.trim()||state.profiles[i].label,initials=x=>x.trim().split(/\s+/).slice(0,2).map(s=>s[0]?.toUpperCase()).join("")||"FP",allJobs=()=>[...state.customJobs,...state.liveJobs].filter(j=>eligibleTime(j));
-const syncState={message:"Local only · Sign in to connect your private backup",owner:null,revision:0,enabled:false,busy:false,dirty:false};
+const syncState={message:"Local only · Sign in to connect your private backup",owner:null,revision:0,enabled:false,busy:false,dirty:false,account:null,conflict:null};
 let firebaseClient,saveTimer;
 function syncMessage(message){
  syncState.message=message;
@@ -120,9 +120,18 @@ async function uploadWorkspace(){
 function paintSync(){
  const el=document.querySelector("#sync-controls");if(el)el.innerHTML=syncControls();
 }
+function syncChoice(choice){
+ const pending=syncState.conflict;if(!pending)return;
+ syncState.conflict=null;paintSync();pending.resolve(choice);
+}
+function waitSyncChoice(details){
+ return new Promise(resolve=>{syncState.conflict={...details,resolve};paintSync()});
+}
 function syncControls(){
  const action=(id,label)=>'<button type="button" class="btn sm" data-sync="'+id+'">'+label+'</button>';
- return '<div class="button-group"><span class="small" role="status" id="sync-message">'+esc(syncState.message)+'</span>'+(syncState.busy?"":syncState.enabled?action("push","Save now")+action("logout","Disconnect"):firebaseClient?action("connect","Connect with Google")+action("logout","Disconnect"):action("prepare","Set up Firebase"))+'</div>';
+ const identity=syncState.account?'<span class="small">Signed in as '+esc(syncState.account.name||syncState.account.email||"Google account")+(syncState.account.name&&syncState.account.email?' · '+esc(syncState.account.email):"")+'</span>':"";
+ const conflict=syncState.conflict?'<div class="sync-conflict" role="dialog" aria-label="Choose backup action"><strong>'+esc(syncState.conflict.title)+'</strong><p class="small">'+esc(syncState.conflict.message)+'</p><div class="button-group">'+(syncState.conflict.restore?'<button type="button" class="btn sm" data-sync-choice="restore">Restore cloud data</button>':"")+'<button type="button" class="btn sm primary" data-sync-choice="upload">Upload local data</button><button type="button" class="btn sm secondary" data-sync-choice="cancel">Cancel</button></div></div>':"";
+ return '<div class="button-group"><span class="small" role="status" id="sync-message">'+esc(syncState.message)+'</span>'+identity+(syncState.busy&&!syncState.conflict?"":syncState.enabled?action("push","Save now")+action("logout","Disconnect"):firebaseClient?action("connect","Connect with Google")+action("logout","Disconnect"):action("prepare","Set up Firebase"))+'</div>'+conflict;
 }
 async function prepareSync(){
  syncMessage("Loading Firebase…");
@@ -139,6 +148,8 @@ async function connectBackup(){
  const provider=new au.GoogleAuthProvider();provider.setCustomParameters({prompt:"select_account"});
  const {user}=await au.signInWithPopup(auth,provider);
  if(!user.emailVerified)throw Error("Verify email");
+ syncState.account={name:user.displayName||"",email:user.email||""};
+ if(user.email&&!p().email){p().email=user.email;save();}
  syncState.owner=user.uid;
  const key="job-search-owner-v1",previous=localStorage.getItem(key);
  if(previous&&previous!==user.uid){await au.signOut(auth);throw Error("Different account")}
@@ -154,14 +165,14 @@ async function connectBackup(){
   if(data.text!==workspaceSnapshot()){
    const remote=JSON.parse(data.text);
    if(remote.version!==1||remote.profiles?.length!==2||remote.drafts?.length!==2||!Array.isArray(remote.applications))throw Error("Invalid backup");
-   const choice=window.prompt("Backup for "+user.email+" has "+remote.applications.length+" applications. This browser has "+state.applications.length+". Type RESTORE to replace local data with your backup, or UPLOAD to replace the backup with local data. Cancel leaves both untouched.");
+   const choice=await waitSyncChoice({title:"Choose which private backup to keep",message:"Firebase has "+remote.applications.length+" applications. This browser has "+state.applications.length+". Restore the Firebase copy or upload this browser’s copy.",restore:true});
    if(choice==="RESTORE"){
     localStorage.setItem("financepath-before-restore",workspaceSnapshot());
     localStorage.setItem("financepath-v1",data.text);state=remote;repairSourceLabels();route="studio";modal=null;
    }else if(choice!=="UPLOAD")throw Error("Cancelled");
   }
  }
- if(!rev&&!confirm("Save both candidate profiles, job searches, job descriptions, CV and cover letter text privately to "+user.email+"? Anyone using this browser can still see the local copy."))throw Error("Cancelled");
+ if(!rev){const choice=await waitSyncChoice({title:"Connect private Firebase backup",message:"Save both candidate profiles, job searches, job descriptions, CV and cover letter text privately to "+user.email+"?",restore:false});if(choice!=="upload")throw Error("Cancelled")}
  localStorage.setItem(key,user.uid);syncState.revision=rev;syncState.enabled=true;render();
 }
 async function syncAction(id){
@@ -172,11 +183,12 @@ async function syncAction(id){
  if(id==="prepare")await prepareSync();
  if(id==="connect")await connectBackup();
  if(id==="logout"){if(syncState.dirty&&!confirm("Disconnect with unsynced changes? Your local copy remains."))return;
-  clearTimeout(saveTimer);syncState.enabled=false;syncState.owner=null;
+  clearTimeout(saveTimer);syncState.enabled=false;syncState.owner=null;syncState.account=null;syncState.conflict=null;
   await firebaseClient.au.signOut(firebaseClient.auth);firebaseClient=null;syncMessage("Disconnected · Local copies remain on this device.");
  }
  }catch(e){
  syncState.enabled=false;
+ syncState.account=null;syncState.conflict=null;
  if(firebaseClient?.auth.currentUser)await firebaseClient.au.signOut(firebaseClient.auth).catch(()=>{});
  syncMessage(e.message==="Different account"?"This browser is linked to a different Google account. Use its original account or a separate browser profile.":e.message==="Cancelled"?"No changes made.": "Not connected · "+(e.code||"Check internet access and allow Google sign-in popups."));
  }finally{syncState.busy=false;paintSync()}
@@ -223,9 +235,10 @@ function answerSkill(name,answer){
  save();render();const pane=document.querySelector("#skills-review");if(pane){pane.open=true;pane.scrollIntoView({block:"start"})}
 }
 document.addEventListener("click",event=>{
- const b=event.target.closest("[data-sync],[data-keyword],a[data-board]");
+ const b=event.target.closest("[data-sync],[data-sync-choice],[data-keyword],a[data-board]");
  if(!b)return;
- if(b.dataset.sync)syncAction(b.dataset.sync);
+ if(b.dataset.syncChoice)syncChoice(b.dataset.syncChoice);
+ else if(b.dataset.sync)syncAction(b.dataset.sync);
  else if(b.dataset.keyword)answerSkill(b.dataset.keyword,Number(b.dataset.answer));
  else if(b.dataset.board)recordSearch(b.dataset.board,b.dataset.query,b.dataset.city,b.href);
 });
@@ -284,21 +297,31 @@ function importPerson(bundle,i){
 function boardSource(url,fallback="Manual JD"){
  let host="";
  try{host=new URL(url).hostname.toLowerCase()}catch{return fallback||"Manual JD"}
- for(const [domain,name] of [["linkedin.com","LinkedIn"],["stepstone.de","Stepstone"],["indeed.de","Indeed"],["indeed.com","Indeed"],["berlinstartupjobs.com","Berlin Startup Jobs"],["wellfound.com","Wellfound"]]){
+ for(const [domain,name] of [["linkedin.com","LinkedIn"],["xing.com","XING"],["stepstone.de","Stepstone"],["indeed.de","Indeed"],["indeed.com","Indeed"],["berlinstartupjobs.com","Berlin Startup Jobs"],["wellfound.com","Wellfound"]]){
   if(host===domain||host.endsWith("."+domain))return name;
  }
  return fallback&&fallback!=="Manual JD"?fallback:host.replace(/^www\./,"");
 }
 function normalizeJobLink(url){
- if(!url||boardSource(url)!=="LinkedIn")return url;
+ if(!url)return url;
  const u=new URL(url);
- const id=u.pathname.match(/^\/jobs\/view\/(?:[^/]+-)?(\d+)\/?$/)?.[1]||(/^\/jobs\/search/.test(u.pathname)&&u.searchParams.get("currentJobId"));
- return id&&/^\d+$/.test(id)?"https://www.linkedin.com/jobs/view/"+id+"/":url;
+ if(boardSource(url)==="LinkedIn"){
+  const id=u.pathname.match(/^\/jobs\/view\/(?:[^/]+-)?(\d+)\/?$/)?.[1]||(/^\/jobs\/search/.test(u.pathname)&&u.searchParams.get("currentJobId"));
+  return id&&/^\d+$/.test(id)?"https://www.linkedin.com/jobs/view/"+id+"/":url;
+ }
+ if(boardSource(url)==="XING"&&/^\/(?:jobs|job)\//i.test(u.pathname)){
+  u.search="";u.hash="";return u.toString().replace(/\/$/,'')+'/';
+ }
+ return url;
 }
 function postingAge(raw){
  const header=raw.split(/\n(?:about the job|stellenbeschreibung|aufgaben)\s*\n/i)[0].split("\n").slice(0,12).join("\n");
  const m=header.match(/\b(?:(\d{1,3})\s*(minutes?|mins?|hours?|hrs?|days?|weeks?|[mhdw])\s+ago|vor\s+(\d{1,3})\s*(Minuten?|Min\.?|Stunden?|Std\.?|Tagen?|Tag|Wochen?|Woche))\b/i);
- if(!m)return null;
+ if(!m){
+  if(/\bHeute\b|\bToday\b/i.test(header))return {label:(header.match(/\bHeute\b|\bToday\b/i)||["Heute"])[0],upperMs:24*3600000,repost:false};
+  if(/\bGestern\b|\bYesterday\b/i.test(header))return {label:(header.match(/\bGestern\b|\bYesterday\b/i)||["Gestern"])[0],upperMs:48*3600000,repost:false};
+  return null;
+ }
  const n=Number(m[1]||m[3]),unit=(m[2]||m[4]).toLowerCase();
  const scale=/^m/.test(unit)?60000:/^(h|st)/.test(unit)?3600000:/^w/.test(unit)?604800000:86400000;
  return {label:m[0],upperMs:(n+1)*scale,repost:/reposted|erneut veröffentlicht|erneut gepostet/i.test(header)};
@@ -935,6 +958,7 @@ function resumeFeed(){
 }
 const searchAlerts=[
  ["LinkedIn","Set a job alert for this search and choose daily notifications.","https://www.linkedin.com/help/linkedin/answer/a511279"],
+ ["XING","Search signed-in XING jobs and save the search or alert offered on the results page.","https://www.xing.com/jobs"],
  ["Stepstone","Use Suche speichern or Jobs per E-Mail on the results page. Choose a daily alert if offered.","https://www.stepstone.de/jobs"],
  ["Indeed","Create a job alert for the search on Indeed. Indeed Job Search is also connected in ChatGPT.","https://de.indeed.com/"],
  ["Wellfound","For startup emails, save a Germany search and choose daily alerts.","https://help.wellfound.com/article/782-saved-searches"],
@@ -950,8 +974,8 @@ function channels(){
 }
 function channelCards(){
  return searchAlerts.map(([name,help,setup],i)=>{
-  const link=i<3?queryURL(name,p().searchPreference||p().target,p().searchCity||p().city):i===3?"https://wellfound.com/jobs":"https://berlinstartupjobs.com/skill-areas/finance/";
-  return '<article class="card platform-card"><div class="card-head"><b class="channel-brand c'+i+'">'+esc(["in","i","S","W","B"][i])+'</b>'+badge(i<3?"External search":"Startup alerts","blue")+'</div><h2>'+name+'</h2><p>'+esc(help)+'</p><div class="button-group">'+searchAnchor(name,i<3?(p().searchPreference||p().target||"Finance"):"Browse "+name,p().searchCity||p().city,externalLink(i<3?"Search":"Browse",link,"btn secondary sm"))+externalLink(i===4?"Subscribe":"Alert setup",setup,"btn sm")+'</div>'+btn("Import from "+name,"paste-job","sm",'data-source="'+esc(name)+'"')+'</article>';
+  const link=i<4?queryURL(name,p().searchPreference||p().target,p().searchCity||p().city):i===4?"https://wellfound.com/jobs":"https://berlinstartupjobs.com/skill-areas/finance/";
+  return '<article class="card platform-card"><div class="card-head"><b class="channel-brand c'+i+'">'+esc(["in","X","S","i","W","B"][i])+'</b>'+badge(i<4?"External search":"Startup alerts","blue")+'</div><h2>'+name+'</h2><p>'+esc(help)+'</p><div class="button-group">'+searchAnchor(name,i<4?(p().searchPreference||p().target||"Finance"):"Browse "+name,p().searchCity||p().city,externalLink(i<4?"Search":"Browse",link,"btn secondary sm"))+externalLink(i===5?"Subscribe":"Alert setup",setup,"btn sm")+'</div>'+btn("Import from "+name,"paste-job","sm",'data-source="'+esc(name)+'"')+'</article>';
  }).join("");
 }
 function redrawChannels(){
