@@ -1,0 +1,9 @@
+{
+  "name": "financepath-germany",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "bash build.sh",
+    "validate": "node validate-artifact.mjs"
+  }
+}
