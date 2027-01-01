@@ -66,7 +66,7 @@ const bank=[
 const blankProfile=(i)=>({name:"",label:"Candidate "+i,email:"",phone:"",city:"All Germany",location:"",linkedin:"",target:"",domains:[],types:i===1?["Full-time"]:[...types],skills:"",experience:"",education:"",projects:"",languages:"",certifications:"",authorization:"",availability:"As soon as possible",rawCV:"",notes:"",kycEmail:"",bankSkills:"",kycSkills:"",bankExperience:"",kycExperience:"",otherExperience:"",focus:"Automatic"});
 const blankDraft=()=>({title:"",company:"",city:"",type:"Unspecified",domain:"FP&A & Controlling",url:"",description:"",keywords:"",language:"English",source:"Manual JD",cv:"",letter:"",analysis:null,jobId:"",updated:"",tab:"cv",postedAt:"",proof:"",closeAt:""});
 const fresh=()=>({version:1,active:0,profiles:[blankProfile(1),blankProfile(2)],drafts:[blankDraft(),blankDraft()],applications:[],liveJobs:[],customJobs:[],lastFeed:"",feedStatus:"",learning:[[],[]]});
-let state=fresh();try{const saved=JSON.parse(localStorage.getItem("financepath-v1")||"null");if(saved&&saved.version===1){state={...fresh(),...saved};state.profiles=state.profiles.slice(0,2).map((p,i)=>({...blankProfile(i+1),...p}));state.drafts=state.drafts.slice(0,2).map(d=>({...blankDraft(),...d}));if(state.profiles.length!==2||state.drafts.length!==2)state=fresh()}}catch{}
+let state=fresh();
 let route="daily",modal=null,mobile=false,loading=false,filter={q:"",city:"All Germany",type:"All types",domain:"All domains",sort:"Recommended"},trackerFilter="All statuses",profileTab=0,trackerAll=false;
 const p=()=>state.profiles[state.active],d=()=>state.drafts[state.active],person=i=>state.profiles[i].name.trim()||state.profiles[i].label,initials=x=>x.trim().split(/\s+/).slice(0,2).map(s=>s[0]?.toUpperCase()).join("")||"FP",allJobs=()=>[...state.customJobs,...state.liveJobs,...batchMatches(p(),Object.values(cache).map(x=>x.job)).map(x=>x.j)].filter(j=>(j.owner??j.candidate??state.active)===state.active&&eligibleTime(j));
 function recordSearch(source,query,city,url){
@@ -121,7 +121,7 @@ function searchAnchor(name,q,city,html){
 
 let staleTab=false;
 if(typeof window!=="undefined")window.addEventListener("storage",e=>{if(e.key==="financepath-v1"&&e.newValue!==e.oldValue){staleTab=true;clearTimeout(vaultTimer);vaultNote("Another tab saved changes. Reload this tab before editing.");toast("Another tab changed this workspace. Reload before editing.",true)}});
-const save=()=>{if(staleTab){toast("Reload to use changes saved in another tab.",true);return false}try{localStorage.setItem("financepath-v1",JSON.stringify({...state,liveJobs:[],feedStatus:"",lastFeed:""}));scheduleVault();return true}catch{toast("Browser storage is full or unavailable. Export a backup.",true);return false}};
+const save=()=>{if(staleTab)return false;scheduleVault();return true};
 let toastTimer;function toast(s){let e=$("#toast");if(!e)return;e.textContent=s;e.classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(()=>e.classList.remove("show"),3600)}
 const normal=s=>String(s||"").normalize("NFKC").toLowerCase().replace(/[-–—]/g," ").replace(/\s+/g," ").trim();
 function contains(hay,needle){const h=normal(hay),n=normal(needle);if(!n)return false;const re=n.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");return new RegExp("(^|[^\\p{L}\\p{N}])"+re+"($|[^\\p{L}\\p{N}])","iu").test(h)}
@@ -157,7 +157,7 @@ function importPerson(bundle,i){
   const old=state.profiles[i],current=state.drafts[i];
   const occupied=Object.values(old).some((v,k)=>typeof v==="string"&&v!==""&&v!=="Automatic"&&v!==old.label&&v!=="All Germany")||old.domains.length||current.title||current.description||current.cv||current.letter||state.applications.some(a=>a.candidate===i)||state.learning[i].length;
   if(occupied)throw Error("This slot already contains data. Select an empty candidate before importing. Nothing was changed.");
-  if(!confirm("Load "+pr.name+" into Candidate "+(i+1)+(dr.title?" with an editable draft for "+dr.company:"")+"? Only this slot will change. Encrypted backup is optional."))return;
+  if(!confirm("Load "+pr.name+" into Candidate "+(i+1)+(dr.title?" with an editable draft for "+dr.company:"")+"? Only this slot will change. Edits are saved to Firebase."))return;
   const before=JSON.stringify(state);
   state.profiles[i]=pr;state.drafts[i]=dr;state.active=i;comparisonJob=null;
   if(dr.title&&dr.description){
@@ -498,7 +498,7 @@ const section=(label,content,action="")=>'<section class="card"><div class="card
 const empty=(title,desc,action="",icon="file")=>'<div class="no-data">'+ic(icon)+'<h3>'+esc(title)+'</h3><p>'+esc(desc)+'</p>'+(action||"")+'</div>';
 const field=(label,key,value,placeholder="",options=null,full=false,ta=false,target="profile",hint="")=>'<div class="field '+(full?"full":"")+'"><label class="label" for="'+target+'-'+key+'">'+esc(label)+'</label>'+(options?'<select id="'+target+'-'+key+'" data-'+target+'="'+key+'">'+opt(options,value)+'</select>':ta?'<textarea id="'+target+'-'+key+'" data-'+target+'="'+key+'" placeholder="'+esc(placeholder)+'" '+(key==="description"?'style="min-height:180px"':"")+'>'+esc(value)+'</textarea>':'<input id="'+target+'-'+key+'" data-'+target+'="'+key+'" value="'+esc(value)+'" placeholder="'+esc(placeholder)+'">')+(hint?'<div class="mini">'+esc(hint)+'</div>':"")+'</div>';
 const navs=[["daily","search","Daily matches"],["pipeline","layers","Job pipeline"],["dashboard","dashboard","Overview"],["jobs","search","Find opportunities"],["studio","file","Tailoring studio"],["tracker","briefcase","Applications"],["skills","chart","Skills & trends"],["profiles","users","Candidate profiles"],["platforms","link","Job boards & alerts"]];
-function render(){const pr=p(),nav=navs.find(n=>n[0]===route)||navs[0];$("#app").innerHTML='<div class="app-shell"><div class="mobile-overlay '+(mobile?"open":"")+'" data-act="menu"></div><aside class="sidebar '+(mobile?"open":"")+'"><div class="logo"><div class="logo-mark">F</div><div><b>FinancePath</b><small>GERMANY CAREER HUB</small></div></div><div class="nav-caption">Workspace</div>'+navs.slice(0,7).map(n=>navLink(n)).join("")+'<div class="nav-caption">Settings</div>'+navs.slice(7).map(n=>navLink(n)).join("")+'<div class="sidebar-footer"><div style="display:flex;align-items:center;gap:7px;color:#dcf0eb;font-size:.86rem">'+ic("lock")+' Private workspace</div><small>Documents stay local unless encrypted backup is connected. Switching candidates changes the active workspace.</small><div class="tiny" style="margin-top:7px">Back up your data in Candidate profiles.</div></div></aside><div class="main"><header class="topbar"><div class="topbar-left"><button class="btn icon mobile-toggle" data-act="menu" aria-label="Open menu">'+ic("menu")+'</button><span>FinancePath &nbsp; / &nbsp; '+esc(nav[2])+'</span></div><div class="topbar-right">'+badge("Germany","green")+'<div class="divider"></div><div class="candidate-switch"><div class="avatar">'+esc(initials(person(state.active)))+'</div><select id="active-candidate" aria-label="Active candidate"><option value="0" '+(state.active===0?'selected':'')+'>'+esc(person(0))+'</option><option value="1" '+(state.active===1?'selected':'')+'>'+esc(person(1))+'</option></select></div></div></header><main class="main-content" id="main-content">'+({daily,pipeline,dashboard, jobs, studio, tracker, skills,profiles,platforms:channels}[route]||dashboard)()+'<div class="footer-note">FinancePath Germany · Personal career workspace · Scores estimate text coverage. Review each application.</div></main></div></div>'+(modal?modalHTML():"");scheduleExpiry();clearTimeout(paperTimer);if($("#paper-view")||paperURL)paintPaper();if(expanded&&route==="studio"&&(d().cv||d().letter))expandPaper(true);else expanded=false}
+function render(){const pr=p(),nav=navs.find(n=>n[0]===route)||navs[0];$("#app").innerHTML='<div class="app-shell"><div class="mobile-overlay '+(mobile?"open":"")+'" data-act="menu"></div><aside class="sidebar '+(mobile?"open":"")+'"><div class="logo"><div class="logo-mark">F</div><div><b>FinancePath</b><small>GERMANY CAREER HUB</small></div></div><div class="nav-caption">Workspace</div>'+navs.slice(0,7).map(n=>navLink(n)).join("")+'<div class="nav-caption">Settings</div>'+navs.slice(7).map(n=>navLink(n)).join("")+'<div class="sidebar-footer"><div style="display:flex;align-items:center;gap:7px;color:#dcf0eb;font-size:.86rem">'+ic("lock")+' Private workspace</div><small>Your private documents are encrypted in Firebase. Switching candidates changes the active workspace.</small><div class="tiny" style="margin-top:7px">Back up your data in Candidate profiles.</div></div></aside><div class="main"><header class="topbar"><div class="topbar-left"><button class="btn icon mobile-toggle" data-act="menu" aria-label="Open menu">'+ic("menu")+'</button><span>FinancePath &nbsp; / &nbsp; '+esc(nav[2])+'</span></div><div class="topbar-right">'+badge("Germany","green")+'<div class="divider"></div><div class="candidate-switch"><div class="avatar">'+esc(initials(person(state.active)))+'</div><select id="active-candidate" aria-label="Active candidate"><option value="0" '+(state.active===0?'selected':'')+'>'+esc(person(0))+'</option><option value="1" '+(state.active===1?'selected':'')+'>'+esc(person(1))+'</option></select></div></div></header><main class="main-content" id="main-content">'+({daily,pipeline,dashboard, jobs, studio, tracker, skills,profiles,platforms:channels}[route]||dashboard)()+'<div class="footer-note">FinancePath Germany · Personal career workspace · Scores estimate text coverage. Review each application.</div></main></div></div>'+(modal?modalHTML():"");scheduleExpiry();clearTimeout(paperTimer);if($("#paper-view")||paperURL)paintPaper();if(expanded&&route==="studio"&&(d().cv||d().letter))expandPaper(true);else expanded=false}
 function navLink(n){return '<button class="nav-link '+(route===n[0]?"on":"")+'" data-act="navigate" data-page="'+n[0]+'">'+ic(n[1])+esc(n[2])+'</button>'}
 function go(r){if(r==="pipeline"&&route!=="pipeline")pipe=pipeDefault();route=r;mobile=false;modal=null;render();window.scrollTo({top:0,behavior:"instant"})}
 function candidateChange(i){manualChoice=false;dailyId=dailyQuery=dailySource=dailyLang="";dailyAll=false;if(i===state.active||![0,1].includes(i))return;expanded=false;dragFrom=null;clearTimeout(fitTimer);clearTimeout(paperTimer);keepListing(i);showArchive=false;trackerAll=false;trackerFilter="All statuses";pipe=pipeDefault();state.active=i;jobBatch=streams[i].jobs;batchStatus=streams[i].message;save();filter={q:"",city:p().city||"All Germany",type:"All types",domain:"All domains",sort:"Recommended"};modal=null;startInbox(i);render()}
@@ -527,7 +527,7 @@ function classifyDomain(s){let t=normal(s);if(/controller|controlling|fp&a|plann
 function profileFields(pr){return '<div class="formgrid">'+field("Full name","name",pr.name,"e.g. Your name")+field(pr.kycExperience?"Banking email":"Email","email",pr.email,"name@example.com")+field("Phone","phone",pr.phone,"+49…")+field("Current location","location",pr.location,"City, Germany")+field("Preferred target role","target",pr.target,"e.g. FP&A Analyst")+field("Preferred location","city",pr.city,"",cities)+field("LinkedIn profile URL","linkedin",pr.linkedin,"https://www.linkedin.com/in/…")+field("Availability","availability",pr.availability,"e.g. March 2027, 20 hours/week")+field("Languages & levels","languages",pr.languages,"e.g. English C1; German B1",null,true,false,"profile","Use your actual language levels.")+field("Work authorization / enrolment","authorization",pr.authorization,"e.g. enrolled master's student; confirm permit details",null,true,false,"profile","Only add details you are comfortable sharing; verify eligibility independently.")+'</div>'}
 function profiles(){let pr=p();return vaultPanel()+heading("Candidate management",person(state.active),"Only the selected profile is edited here. Switch from the menu at the top.",candidateFileControls()+btn("Export profile","export-backup","secondary","","download"))+deliveryPanel()+
 '<div class="grid2"><div class="stack">'+variantFields(pr)+section("Personal details – "+esc(person(state.active)),profileFields(pr))+
-section("Experience & evidence",'<div class="formgrid">'+field(pr.kycExperience?"Recent experience shared by both CVs":"Professional experience","experience",pr.experience,"Company | Role | Dates\n- Describe an achievement or responsibility\n- Add measurable outcomes only if true",null,true,true,"profile","Use one bullet per actual accomplishment. Keep employer, role and dates with each item.")+field("Education","education",pr.education,"University | Degree | Dates\nRelevant coursework",null,true,true)+field("Projects & achievements","projects",pr.projects,"Project, what you did, tools, result",null,true,true)+field("Skills (verified)","skills",pr.skills,"Excel, SAP FI, financial analysis…",null,true,true,"profile","Separate by commas or new lines. Add only skills you can demonstrate.")+field("Certificates & training","certifications",pr.certifications,"Certification, provider, date",null,true,true)+field("Other evidence / interests","notes",pr.notes,"Related achievements or interests you can support",null,true,true)+'</div>')+section("Existing CV text",'<p class="small" style="margin-bottom:12px">Paste the text from your existing CV, or import a TXT or DOCX file. PDFs can be copied into this field as text. Your original text is retained for matching.</p><input type="file" id="cv-import" accept=".txt,.docx,text/plain,application/vnd.openxmlformats-officedocument.wordprocessingml.document"><div class="gap20">'+field("CV text","rawCV",pr.rawCV,"Paste CV text here…",null,true,true)+'</div>')+'<div class="button-group">'+btn("Save candidate profile","save-profile","primary","","check")+btn("Go to tailoring studio","navigate","secondary",'data-page="studio"')+'</div></div><div class="stack">'+section("Target finance domains",'<p class="small" style="margin-bottom:12px">Choose all areas you want to explore.</p><div class="tags">'+domains.map(x=>'<button class="btn sm '+(pr.domains.includes(x)?"secondary":"")+'" data-act="toggle-domain" data-value="'+esc(x)+'">'+(pr.domains.includes(x)?ic("check"):"")+esc(x)+'</button>').join("")+'</div>')+section("Role flexibility",'<div class="stack">'+types.map(x=>'<label class="check-row"><input type="checkbox" data-type="'+esc(x)+'" '+(pr.types.includes(x)?"checked":"")+'><span class="txt">'+esc(x)+'</span></label>').join("")+'</div>')+section("Data & privacy",'<p class="small">The site owner can load a private CV. Encrypted sync is optional. Clearing a slot here affects this device only. Backups are unencrypted. Keep them private.</p><div class="line"></div><div class="button-group">'+btn("Export JSON","export-backup","sm secondary","","download")+btn("Restore backup","import-backup","sm")+'</div><input type="file" id="backup-file" class="hidden" accept=".json"><div class="line"></div>'+btn("Clear active candidate","clear-profile","danger sm","","trash"))+'</div></div>'}
+section("Experience & evidence",'<div class="formgrid">'+field(pr.kycExperience?"Recent experience shared by both CVs":"Professional experience","experience",pr.experience,"Company | Role | Dates\n- Describe an achievement or responsibility\n- Add measurable outcomes only if true",null,true,true,"profile","Use one bullet per actual accomplishment. Keep employer, role and dates with each item.")+field("Education","education",pr.education,"University | Degree | Dates\nRelevant coursework",null,true,true)+field("Projects & achievements","projects",pr.projects,"Project, what you did, tools, result",null,true,true)+field("Skills (verified)","skills",pr.skills,"Excel, SAP FI, financial analysis…",null,true,true,"profile","Separate by commas or new lines. Add only skills you can demonstrate.")+field("Certificates & training","certifications",pr.certifications,"Certification, provider, date",null,true,true)+field("Other evidence / interests","notes",pr.notes,"Related achievements or interests you can support",null,true,true)+'</div>')+section("Existing CV text",'<p class="small" style="margin-bottom:12px">Paste the text from your existing CV, or import a TXT or DOCX file. PDFs can be copied into this field as text. Your original text is retained for matching.</p><input type="file" id="cv-import" accept=".txt,.docx,text/plain,application/vnd.openxmlformats-officedocument.wordprocessingml.document"><div class="gap20">'+field("CV text","rawCV",pr.rawCV,"Paste CV text here…",null,true,true)+'</div>')+'<div class="button-group">'+btn("Save candidate profile","save-profile","primary","","check")+btn("Go to tailoring studio","navigate","secondary",'data-page="studio"')+'</div></div><div class="stack">'+section("Target finance domains",'<p class="small" style="margin-bottom:12px">Choose all areas you want to explore.</p><div class="tags">'+domains.map(x=>'<button class="btn sm '+(pr.domains.includes(x)?"secondary":"")+'" data-act="toggle-domain" data-value="'+esc(x)+'">'+(pr.domains.includes(x)?ic("check"):"")+esc(x)+'</button>').join("")+'</div>')+section("Role flexibility",'<div class="stack">'+types.map(x=>'<label class="check-row"><input type="checkbox" data-type="'+esc(x)+'" '+(pr.types.includes(x)?"checked":"")+'><span class="txt">'+esc(x)+'</span></label>').join("")+'</div>')+section("Data & privacy",'<p class="small">The site owner can load a private CV. Edited documents are saved to Firebase. Clearing a slot here affects this device only. Backups are unencrypted. Keep them private.</p><div class="line"></div><div class="button-group">'+btn("Export JSON","export-backup","sm secondary","","download")+btn("Restore backup","import-backup","sm")+'</div><input type="file" id="backup-file" class="hidden" accept=".json"><div class="line"></div>'+btn("Clear active candidate","clear-profile","danger sm","","trash"))+'</div></div>'}
 function studio(){let dr=d(),ana=dr.description.trim()?analyze(dr,p()):null;let output=dr.tab==="letter"?dr.letter:dr.cv;return heading("Application tailoring","CV & cover letter studio","Add a candidate profile, paste a job description and select Analyze only to refresh your skill review.",btn("Import listing","paste-job","secondary","","clipboard")+btn("Candidate profile","navigate","",'data-page="profiles"',"users"))+
 deliveryPanel()+switchFit()+'<div id="pair-fit">'+pairFit(dr)+'</div>'+skillReview()+'<div id="role-hint">'+versionHint(dr)+'</div><div class="grid2"><div class="stack">'+section("Job description",'<div class="formgrid">'+field("Job title","title",dr.title,"e.g. Working Student Finance",null,false,false,"draft")+field("Company","company",dr.company,"Employer",null,false,false,"draft")+field("Location","city",dr.city,"e.g. Frankfurt",null,false,false,"draft")+field("Role type","type",dr.type,"",["Unspecified",...types],false,false,"draft")+field("Finance domain","domain",dr.domain,"",domains,false,false,"draft")+field("Document language","language",dr.language,"",["English","German"],false,false,"draft")+field("Original job URL","url",dr.url,"https://…",null,true,false,"draft")+field("Job description (paste full text)","description",dr.description,"Paste the complete job description, including responsibilities and requirements.",null,true,true,"draft","For the most accurate match, copy the full employer JD rather than a summary.")+field("Extra ATS keywords","keywords",dr.keywords,"e.g. IFRS 16, Power Query, Bloomberg",null,true,false,"draft","Comma-separated requirements you want to check.")+'</div><div class="button-group gap20">'+btn("Create for "+person(state.active),"generate","primary","","target")+btn("Analyze only","analyze-only","secondary")+btn("Save to applications","save-draft","secondary","","bookmark")+btn("Clear JD","clear-draft","sm")+'</div>')+
 researchFields()+btn("Create CV and cover letter","generate","primary")+section("Application documents",studioCSS+'<div id="paper-editor">'+((dr.cv||dr.letter)?editorTop(dr):"")+'<div class="paper-grid"><div class="paper-body"><div class="tabs"><button class="tab '+(dr.tab==="cv"?"active":"")+'" data-act="doc-tab" data-value="cv">Tailored CV</button><button class="tab '+(dr.tab==="letter"?"active":"")+'" data-act="doc-tab" data-value="letter">Cover letter</button></div>'+'<div id="cv-fit">'+cvFit(dr)+'</div>'+((output||dr.cv||dr.letter)?'<textarea aria-label="Editable '+(dr.tab==="cv"?"CV":"cover letter")+'" class="output" style="font-family:Times New Roman,serif;min-height:560px;font-size:16px;line-height:1.45;resize:vertical" data-output="'+dr.tab+'">'+esc(output)+'</textarea><div class="button-group gap20">'+btn("Copy","copy-doc","sm","","clipboard")+btn("Download DOCX","docx","sm secondary","","download")+btn("Print preview","paper-preview","sm")+btn("Download TXT","txt-doc","sm")+'</div><div class="mini gap20">Editable draft. Verify all experience, claims, dates and language before using. Use Review edits to check the latest draft before exporting.</div>':empty("Your tailored draft will appear here","Add a job description and candidate evidence, then select Analyze & generate.",null,"file"))+'</div>'+((dr.cv||dr.letter)?'<div class="paper-side">'+visualTools(dr)+'</div>':"")+'</div></div><div class="line"></div><h3>Refine with ChatGPT</h3><p class="small" style="margin:5px 0 11px">Local generation uses structured templates and truthful keyword matching. Check your CV for personal details before sharing. Copy an evidence based prompt for AI refinement, then paste the result back here.</p><div class="button-group">'+btn("Copy AI-tailoring prompt","copy-prompt","secondary","","clipboard")+externalLink("Open ChatGPT","https://chatgpt.com/","btn")+'</div>')+
@@ -792,7 +792,7 @@ case"pipe-view":pipe.view=pipe.view==="Cards"?"List":"Cards";render();break;
 case"pipe-jd":case"pipe-edit":modal={kind:act,key:b.dataset.row};render();break;
 case"pipe-document":case"pipe-studio":case"pipe-print":{
  let r=pipelineRows().find(r=>r.key===b.dataset.row);if(!r)break;
- if(act==="pipe-print"){let k=modal.tab==="letter"?"letter":"cv";if(!r.a?.[k]){toast("Add document text first.");break}downloadPDF(r.a[k],docName(k,r.a),r.a.design?.[k]||{});break;}
+ if(act==="pipe-print"){let k=modal.tab==="letter"?"letter":"cv";if(!r.a?.[k]){toast("Add document text first.");break}cloudPDF(k,r.a);break;}
  if(act==="pipe-document"&&r.a?.cv){modal={kind:"pipe-document",key:r.key,tab:"cv"};render()}else showStudio(r);break;}
 case"pipe-doc-tab":modal.tab=b.dataset.value;render();break;
 case"import-person":$("#candidate-file").click();break;
@@ -801,7 +801,7 @@ case"search-tag":p().searchPreference=b.dataset.value;save();render();break;
 case"paste-job":modal={kind:"paste-job",source:b.dataset.source||""};render();break;
 case"guess-job":fillListing();break;
 case"navigate":go(b.dataset.page);break;case"menu":mobile=!mobile;render();break;case"candidate":candidateChange(Number(b.dataset.index));break;case"details":modal={kind:"job",id};render();break;case"add-job":modal={kind:"paste-job"};render();break;case"close-modal":modal=null;render();break;case"tailor":if(j)tailorJob(j);break;case"save-job":if(j){addApplication(j);render()}break;case"refresh-feed":refreshFeed();break;case"clear-filters":filter={q:"",city:"All Germany",type:"All types",domain:"All domains",sort:"Recommended"};render();break;case"toggle-domain":{let v=b.dataset.value,ls=p().domains;p().domains=ls.includes(v)?ls.filter(x=>x!==v):[...ls,v];save();render();break}
-case"save-profile":if(save()){render();toast("Candidate profile saved on this browser.");}break;case"export-backup":download(fileName(person(state.active))+"_Backup.json",JSON.stringify(profileBackup(),null,2),"application/json");toast("Backup exported. Store it privately.");break;case"import-backup":$("#backup-file")?.click();break;case"clear-profile":if(confirm("Clear this candidate’s profile and current studio? Existing saved applications remain.")){state.skipSeed=state.skipSeed||{};state.skipSeed[state.active]=true;state.profiles[state.active]=blankProfile(state.active+1);state.drafts[state.active]=blankDraft();state.learning[state.active]=[];save();render();toast("Candidate profile cleared.")}break;case"analyze-only":if(!d().description.trim()){toast("Paste a job description first.");break}render();toast("Requirements analyzed against candidate evidence.");break;case"generate":generate();break;case"clear-draft":if(confirm("Clear this candidate's current tailoring workspace?")){state.drafts[state.active]=blankDraft();comparisonJob=null;save();render()}break;case"doc-tab":d().tab=b.dataset.value;save();render();break;case"save-draft":if(!d().title.trim()||!d().description.trim()){toast("Add a job title and description first.");break}addApplication({...d(),id:d().jobId},true);render();break;case"copy-prompt":if(!d().description.trim()||!evidence(p()).trim()){toast("Add your CV evidence and the full JD first.");break}copyText(prompt());break;case"copy-doc":copyText(d()[d().tab]||"");break;case"docx":{let k=d().tab,v=d()[k];if(v)download(docName(k)+".docx",createDocx(v));break}case"txt-doc":{let k=d().tab,v=d()[k];if(v)download(docName(k)+".txt",v);break}case"paper-preview":paintPaper();if(paperURL)window.open(paperURL,"_blank","noopener");else printDoc(d()[d().tab],docName(d().tab));break;case"print-doc":{let k=d().tab,v=d()[k];if(v)downloadPDF(v,docName(k));break}
+case"save-profile":if(save()){render();toast("Saving profile to Firebase…");}break;case"export-backup":download(fileName(person(state.active))+"_Backup.json",JSON.stringify(profileBackup(),null,2),"application/json");toast("Backup exported. Store it privately.");break;case"import-backup":$("#backup-file")?.click();break;case"clear-profile":if(confirm("Clear this candidate’s profile and current studio? Existing saved applications remain.")){state.skipSeed=state.skipSeed||{};state.skipSeed[state.active]=true;state.profiles[state.active]=blankProfile(state.active+1);state.drafts[state.active]=blankDraft();state.learning[state.active]=[];save();render();toast("Candidate profile cleared.")}break;case"analyze-only":if(!d().description.trim()){toast("Paste a job description first.");break}render();toast("Requirements analyzed against candidate evidence.");break;case"generate":generate();break;case"clear-draft":if(confirm("Clear this candidate's current tailoring workspace?")){state.drafts[state.active]=blankDraft();comparisonJob=null;save();render()}break;case"doc-tab":d().tab=b.dataset.value;save();render();break;case"save-draft":if(!d().title.trim()||!d().description.trim()){toast("Add a job title and description first.");break}addApplication({...d(),id:d().jobId},true);render();break;case"copy-prompt":if(!d().description.trim()||!evidence(p()).trim()){toast("Add your CV evidence and the full JD first.");break}copyText(prompt());break;case"copy-doc":copyText(d()[d().tab]||"");break;case"docx":{let k=d().tab,v=d()[k];if(v)download(docName(k)+".docx",createDocx(v));break}case"txt-doc":{let k=d().tab,v=d()[k];if(v)download(docName(k)+".txt",v);break}case"paper-preview":paintPaper();if(paperURL)window.open(paperURL,"_blank","noopener");else printDoc(d()[d().tab],docName(d().tab));break;case"print-doc":{let k=d().tab,v=d()[k];if(v)cloudPDF(k);break}
 case"review":modal={kind:"review",id};render();break;case"restore-draft":if(app&&confirm("Load this saved application into the correct candidate's studio? This replaces that candidate's current studio.")){state.active=app.candidate;state.drafts[state.active]={...blankDraft(),...{title:app.title,company:app.company,city:app.city,type:app.type,domain:app.domain,url:app.url,description:app.description,jobId:app.jobId,postedAt:app.postedAt||"",proof:app.proof||"",closeAt:app.closeAt||"",cv:app.cv,letter:app.letter,recordId:app.id,design:app.design||{},keywords:app.keywords||"",language:app.language||"English",source:app.source||"Manual JD"}};save();go("studio")}break;case"delete-app":if(app&&confirm("Delete this saved application?")){state.applications=state.applications.filter(x=>x.candidate!==state.active||x.id!==id);save();render();toast("Application removed.")}break;case"export-csv":exportCSV();break;case"mark-ready":if(app){if(!$("#review-confirm")?.checked||!app.cv?.trim()||!app.letter?.trim()){toast("Review and confirm both documents first.");break}app.approved=true;app.status="Reviewed";save();modal=null;render();toast("Marked ready for "+person(app.candidate)+".")}break;case"open-portal":if(app){if(!eligibleTime(app)){toast("This saved record is outside the 30-hour feed.");break}if(!$("#review-confirm")?.checked||!app.cv?.trim()||!app.letter?.trim()){toast("Review both documents and confirm before opening the portal.");break}let u=safeURL(app.url);if(!u){toast("No valid job URL. Add the source in the studio.");break}app.approved=true;app.status=["Saved","Drafting"].includes(app.status)?"Ready to apply":app.status;save();window.open(u,"_blank","noopener,noreferrer");toast("Portal opened. Submit manually there.")}break;case"mark-submitted":if(app&&confirm("Confirm that the employer portal accepted this candidate’s application.")){app.status="Applied";app.updated=new Date().toISOString();save();modal=null;render();toast("Marked applied; no submission was made by FinancePath.")}break;case"application-docx":if(app){let k=b.dataset.kind;if(app[k]?.trim())download(docName(k,app)+".docx",createDocx(app[k]));else toast("No document saved yet.")}break;case"learn":{let l=state.learning[state.active],v=b.dataset.value;state.learning[state.active]=l.includes(v)?l.filter(x=>x!==v):[...l,v];save();render();break}}
 });
 document.addEventListener("input",e=>{let t=e.target;if(t.id==="channel-query"){p().searchPreference=t.value;save();redrawChannels();return}if(t.id==="pipe-query"){pipe.query=t.value;updateBoard();return}if(t.dataset.profile){p()[t.dataset.profile]=t.value;save()}else if(t.dataset.draft){d()[t.dataset.draft]=t.value;save();queueFit();if($("#role-hint"))$("#role-hint").innerHTML=versionHint(d())}else if(t.dataset.output){updateText(t.dataset.output,t.value)}else if(t.dataset.filter&&t.tagName==="INPUT"){filter[t.dataset.filter]=t.value;updateJobResults()}else if(t.dataset.appdoc){let a=activeApplications().find(x=>x.id===t.dataset.id);if(a){a[t.dataset.appdoc]=t.value;if(t.dataset.appdoc!=="notes"){a.approved=false;if(["New","Saved","Drafting","Reviewed","Ready to apply","CV ready"].includes(a.status))a.status=a.cv?.trim()?"CV ready":"Drafting";if(d().recordId===a.id)d()[t.dataset.appdoc]=t.value;}save();if($("#review-confirm")&&t.dataset.appdoc!=="notes")$("#review-confirm").checked=false}}});
@@ -898,9 +898,9 @@ function initialLoad(list){
  });
  if(changed)save();
 }
-async function boot(){upgradeDocuments();try{const file=JSON.parse(localStorage.getItem("fp-recovery-v1")||"null");if(file)connectVault(file)}catch{}readCoverage();refreshDirect();setInterval(()=>{if(!document.hidden){readCoverage();refreshDirect()}},3600000);
+async function openWorkspace(){readCoverage();refreshDirect();setInterval(()=>{if(!document.hidden){readCoverage();refreshDirect()}},3600000);
  repairSourceLabels();
- profileNotice="Export a backup for the selected profile before clearing browser data.";
+ profileNotice="Keep your recovery file and export a backup for each profile.";
  filter.city=p().city||"All Germany";
  state.feedStatus="See Find opportunities for your Firebase matches and board searches.";startInbox(state.active);
  render();
@@ -1291,7 +1291,7 @@ function fitPages(text,style={}){
 }
 function parts(text){return text.split(/\n[ \t]*\n+/)}
 function editorTop(j){
- return '<div class="small" data-vault-note>'+esc(vaultMessage)+'</div><div class="paper-top"><div><b style="color:#0d766d">'+esc(person(state.active))+'</b><div class="small">'+esc(j.title)+' · '+esc(j.company)+'</div></div><div class="button-group"><button class="btn sm secondary" type="button" data-dm="times">Print in Times New Roman</button><button class="btn sm secondary" type="button" data-wide>Expand editor</button>'+btn(j.tab==="letter"?"Download cover letter PDF":"Download CV PDF","print-doc","sm primary","","download")+'</div></div>';
+ return '<div class="paper-top"><div><div class="small" role="status" data-vault-note>'+esc(vaultMessage)+'</div><button type="button" class="btn sm secondary" data-vault="sync">Save to Firebase</button></div><div><b style="color:#0d766d">'+esc(person(state.active))+'</b><div class="small">'+esc(j.title)+' · '+esc(j.company)+'</div></div><div class="button-group"><button class="btn sm secondary" type="button" data-dm="times">Print in Times New Roman</button><button class="btn sm secondary" type="button" data-wide>Expand editor</button>'+btn(j.tab==="letter"?"Download cover letter PDF":"Download CV PDF","print-doc","sm primary","","download")+'</div></div>';
 }
 let expanded=false;
 function expandPaper(value){
@@ -1362,7 +1362,7 @@ document.addEventListener("change",e=>{
  if(!["pdf-theme","pdf-fit"].includes(e.target.id))return;
  const j=d();j.design={...j.design,[j.tab]:{theme:$("#pdf-theme").value,fit:$("#pdf-fit").checked}};
  const a=activeApplications().find(x=>x.id===j.recordId);
- if(a){a.design={...j.design};a.approved=false}
+ if(a){a.design=structuredClone(j.design);a.approved=false;a.updated=new Date().toISOString()}
  save();paintPaper();
 });
 function profileBackup(){
@@ -1425,13 +1425,13 @@ function syncText(){
  return feedStatus+" · "+count+" recent listings cached · "+batchMatches(p()).length+" matching this profile";
 }
 function deliveryPanel(){
- return '<div class="card" style="padding:14px;margin-bottom:16px"><strong>Job feed · '+esc(person(state.active))+'</strong><div class="small" role="status" id="delivery-state">'+esc(syncText())+'</div><p class="small">Only public job summaries come from Firebase. Personal documents use a separate optional encrypted backup.</p></div>';
+ return '<div class="card" style="padding:14px;margin-bottom:16px"><strong>Job feed · '+esc(person(state.active))+'</strong><div class="small" role="status" id="delivery-state">'+esc(syncText())+'</div><p class="small">Only public job summaries come from Firebase. Documents use encrypted Firebase storage.</p></div>';
 }
 function setDelivery(i,message){streams[i].message=message;if(i===state.active)syncVisible()}
 function cacheJobs(i,rows){
  const merged=[...new Map([...streams[i].jobs,...rows].filter(j=>j&&safeURL(j.url)&&eligibleTime(j)).map(j=>[j.url,j])).values()];
  streams[i].jobs=merged.slice(-80);
- try{localStorage.setItem("financepath-scan-"+i,JSON.stringify(streams[i].jobs).slice(0))}catch{toast("Browser storage full. New search results are available in this tab only.",true)}
+ scheduleVault();
  if(i===state.active)syncVisible();
 }
 async function deliver(i,rows){cacheJobs(i,rows);setDelivery(i,rows.length+" matching listings found in the latest board scan.")}
@@ -1461,7 +1461,7 @@ async function reconcile(index){
    cache[id]={revision,packet,job};changed=true;
   }catch{failed++}
  }
- feedStatus=failed?"Some updates could not be verified. Keeping cached jobs.":"Firebase connected";
+ feedStatus=failed?"Some job listings could not be verified.":"Job feed connected";
  if(changed)persistCache();
  syncVisible();if(changed&&!modal&&["dashboard","pipeline"].includes(route))refreshView();
 }
@@ -1484,7 +1484,7 @@ function watchIndex(){
 function startInbox(i){
  if(!streams[i].loaded){
   streams[i].loaded=true;
-  try{const saved=JSON.parse(localStorage.getItem("financepath-scan-"+i)||"[]");streams[i].jobs=saved.filter(j=>safeURL(j.url)&&eligibleTime(j))}catch{}
+  streams[i].jobs=streams[i].jobs.filter(j=>eligibleTime(j));
  }
  syncVisible();
  if(feedStarted)return;
@@ -1747,94 +1747,192 @@ async function vaultOpen(file){
  }
  return {read,put}
 }
-let vault=null,vaultTag="",vaultIndex=null,vaultMessage="Local only · Connect with your private recovery file",vaultTimer,vaultPending=false,vaultWriting=false,vaultLoading=false;
-function vaultNote(s){vaultMessage=s;for(const el of document.querySelectorAll("[data-vault-note]"))el.textContent=s}
-function vaultPanel(){
- const pr=p(),ready=pr.name.trim()&&(pr.experience.trim()||pr.rawCV.trim()),count=activeApplications().filter(x=>x.cv).length;
- return '<section class="card" style="padding:14px 18px;margin:12px 0;overflow-wrap:anywhere"><strong>'+esc(person(state.active))+' · '+(ready?'Master CV loaded · '+count+' saved CVs':'Master CV missing in this browser')+'</strong><div class="small" data-vault-note>'+esc(vaultMessage)+'</div><div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">'+(vault?'<button class="btn sm" data-vault="sync">Sync documents</button>':'<button class="btn sm primary" data-vault="open">Connect encrypted Firebase</button>')+'<input type="file" id="vault-file" accept=".json" hidden>'+btn("Saved documents","navigate","sm",'data-page="tracker"')+'<button class="btn sm" data-vault="prepare">Prepare missing drafts</button></div><details><summary style="cursor:pointer">Master CV and document format</summary><p>Editable single column · Times New Roman print · Review each draft before applying. Keep the recovery file private. Cloud copies are encrypted but can be deleted under the current database rules.</p><div style="font:16px/1.45 Times New Roman,serif;white-space:pre-wrap;max-height:300px;overflow:auto">'+esc(pr.rawCV||[pr.name,pr.skills,pr.experience,pr.education,pr.languages].filter(Boolean).join("\n\n"))+'</div></details></section>'
+let vault=null,vaultTag="",vaultIndex=null,vaultMessage="Open your private Firebase workspace",vaultTimer,vaultPending=false,vaultWriting=false,vaultLoading=false;
+let dirty=false,writeTask=null,editNumber=0,localOriginal=null,legacyPending=false;
+const recordCache=new Map();
+const cloudStyle=style=>({theme:Object.hasOwn(themes,style?.theme)?style.theme:"Classic",fit:style?.fit!==false});
+function canonicalJob(a){
+ return {...a,design:{cv:cloudStyle(a.design?.cv),letter:cloudStyle(a.design?.letter)}}
 }
-async function vaultCommit(api,profiles,apps,old,tag){
- const files={},pending=[],byName=profiles.map(x=>normal(x.name));
- if(byName.some(x=>!x)||new Set(byName).size!==2)throw Error("Profile mismatch");
- if(old&&old.names.some((x,i)=>x!==byName[i]))throw Error("Profile mismatch");
- for(const a of apps){
-  if(!a.cv&&!a.letter)continue;
-  const digest=await digestText(JSON.stringify([a.candidate,a.id,a]));
-  if(!Object.hasOwn(old?.files||{},digest))pending.push([digest,a]);
-  files[digest]=a.candidate
+function vaultNote(s){
+ vaultMessage=s;
+ for(const el of document.querySelectorAll("[data-vault-note]")){el.textContent=s;el.style.color=dirty?"#8b4b05":"#10685d"}
+}
+function vaultPanel(){
+ const pr=p(),count=activeApplications().filter(x=>x.cv).length;
+ return '<section class="card" style="padding:16px 20px;margin:12px 0"><div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap"><div><strong>'+esc(person(state.active))+' · '+count+' CVs</strong><div role="status" data-vault-note>'+esc(vaultMessage)+'</div></div><div class="button-group"><button class="btn sm secondary" data-vault="sync">Save to Firebase</button>'+btn("Saved documents","navigate","sm primary",'data-page="tracker"')+'<button class="btn sm" data-vault="prepare">Prepare missing drafts</button></div></div><details><summary style="cursor:pointer;margin-top:8px">Master CV and document format</summary><p>Each job keeps its own editable CV, cover letter, A4 PDFs and layout settings. The recovery key stays on this device.</p><div style="font:16px/1.5 Times New Roman,serif;white-space:pre-wrap;max-height:300px;overflow:auto">'+esc(pr.rawCV||[pr.name,pr.skills,pr.experience,pr.education,pr.languages].filter(Boolean).join("\n\n"))+'</div></details></section>'
+}
+function gate(message){
+ $("#app").innerHTML='<main style="max-width:620px;margin:10vh auto;padding:24px"><section class="card" style="padding:32px;line-height:1.55"><b style="color:#08796d">FinancePath Germany</b><h1 style="margin:15px 0">Open your documents</h1><p>'+esc(message)+'</p><p style="margin:16px 0">Choose FinancePath-private-recovery.json once on this device. Your browser uses the key to decrypt your Firebase documents. The key stays on this device.</p><button class="btn primary" data-vault="open">Open Firebase workspace</button> <input type="file" id="vault-file" accept=".json" hidden><button class="btn secondary" data-vault="retry">Retry</button><p class="small" style="margin-top:16px">Keep your recovery file and exported backups. Public database rules permit deletion of encrypted files.</p></section></main>'
+}
+function cloudSnapshot(){
+ const {profiles,applications,liveJobs,lastFeed,feedStatus,active,...workspace}=structuredClone(state);
+ workspace.scans=streams.map(s=>s.jobs);
+ return {profiles,applications:applications.map(canonicalJob),workspace}
+}
+async function encodeJob(a){
+ const text=JSON.stringify(a),ref=await digestText(text);
+ if(recordCache.has(ref))return recordCache.get(ref);
+ const pdf={};
+ for(const k of ["cv","letter"])if(a[k]?.trim())pdf[k]=makePDF(a[k],a.design[k]);
+ const value={schema:2,record:a,pdf},hash=await digestText(JSON.stringify(value));
+ return {ref,hash,value}
+}
+async function checkedJob(api,hash){
+ if(!/^[a-f0-9]{64}$/.test(hash))throw Error("Invalid file");
+ const {value}=await api.read("jobs/"+hash);
+ if(!value)throw Error("Missing file");
+ const a=value.schema===2?value.record:value;
+ const actual=await digestText(JSON.stringify(value.schema===2?value:[a.candidate,a.id,a]));
+ if(actual!==hash||![0,1].includes(a.candidate))throw Error("Invalid document");
+ if(value.schema===2){
+  const ref=await digestText(JSON.stringify(a));
+  recordCache.set(ref,{ref,hash,value})
  }
- for(let i=0;i<pending.length;i+=4)await Promise.all(pending.slice(i,i+4).map(async([hash,a])=>{
-  const path="jobs/"+hash;
-  try{await api.put(path,a)}catch(e){if(e.message!=="Conflict"||JSON.stringify((await api.read(path)).value)!==JSON.stringify(a))throw e}
- }));
- const index={names:byName,profiles,files:Object.fromEntries(Object.entries(files).sort(([a],[b])=>a.localeCompare(b)))};
- if(old&&JSON.stringify(old.profiles)===JSON.stringify(profiles)&&Object.keys(old.files).length===Object.keys(files).length&&!pending.length)return {value:old,tag};
- await api.put("index",index,tag);
- const back=await api.read("index");if(JSON.stringify(back.value)!==JSON.stringify(index))throw Error("Conflict");
+ return a
+}
+async function pool(items,fn){
+ let at=0;const out=[];
+ await Promise.all(Array.from({length:Math.min(5,items.length)},async()=>{while(at<items.length){const i=at++;out[i]=await fn(items[i])}}));
+ return out
+}
+async function writeCloud(api,snapshot,old,tag){
+ const files={},names=snapshot.profiles.map(p=>normal(p.name));
+ const rows=await pool(snapshot.applications,async a=>{
+  const r=await encodeJob(a);
+  if(!Object.hasOwn(old.files,r.hash)){
+   try{await api.put("jobs/"+r.hash,r.value)}catch(e){if(e.message!=="Conflict")throw e}
+   await checkedJob(api,r.hash)
+  }
+  return [r.hash,a.candidate]
+ });
+ for(const [hash,i] of rows)files[hash]=i;
+ const next={schema:2,names,profiles:snapshot.profiles,workspace:snapshot.workspace,files};
+ if(JSON.stringify(next)===JSON.stringify(old))return {tag,value:old};
+ await api.put("index",next,tag);
+ const back=await api.read("index");
+ if(!back.tag||JSON.stringify(back.value)!==JSON.stringify(next))throw Error("Conflict");
  return back
 }
 function scheduleVault(){
- if(staleTab||!vault||vaultLoading)return;
- vaultPending=true;clearTimeout(vaultTimer);vaultNote("Saved locally · Sync pending");vaultTimer=setTimeout(syncVault,1200)
+ if(!vault||vaultLoading||staleTab)return;
+ dirty=true;editNumber++;clearTimeout(vaultTimer);vaultNote("Unsaved changes · Saving to Firebase…");
+ vaultTimer=setTimeout(syncVault,700)
 }
 async function syncVault(){
- if(staleTab||vaultWriting||!vault)return;
- vaultWriting=true;vaultPending=false;
- try{
- const ordered=vaultIndex.names.map(name=>state.profiles.findIndex(pr=>normal(pr.name)===name));
- if(ordered.includes(-1))throw Error("Profile mismatch");
- const profiles=ordered.map(i=>state.profiles[i]),apps=state.applications.map(a=>({...a,candidate:ordered.indexOf(a.candidate)}));
- const back=await vaultCommit(vault,structuredClone(profiles),structuredClone(apps),vaultIndex,vaultTag);
- vaultIndex=back.value;vaultTag=back.tag;
- vaultNote("Firebase · "+Object.keys(vaultIndex.files).length+" encrypted job files · "+new Date().toLocaleTimeString())
- }catch(e){vaultNote(e.message==="Conflict"?"Cloud changed on another device. Local edits kept. Reopen to compare.":"Sync unavailable · Local edits kept. Check profiles and retry.")}
- finally{vaultWriting=false;if(vaultPending)scheduleVault()}
+ if(writeTask)return writeTask;
+ if(!vault||vaultLoading||staleTab)return false;
+ clearTimeout(vaultTimer);
+ writeTask=(async()=>{
+  try{
+   do{
+    vaultWriting=true;const n=editNumber;
+    vaultNote("Saving and verifying Firebase documents…");
+    const back=await writeCloud(vault,cloudSnapshot(),vaultIndex,vaultTag);
+    vaultIndex=back.value;vaultTag=back.tag;
+    dirty=n!==editNumber;
+   }while(dirty);
+   if(legacyPending){
+    if(localStorage.getItem("financepath-v1")!==localOriginal)throw Error("Conflict");
+    localStorage.removeItem("financepath-v1");
+    for(const i of [0,1])localStorage.removeItem("financepath-scan-"+i);
+    legacyPending=false
+   }
+   vaultNote("Documents saved in Firebase · "+new Date().toLocaleTimeString());
+   return true
+  }catch(e){
+   dirty=true;
+   vaultNote(e.message==="Conflict"?"Another copy changed. Export your work before reloading. No cloud changes were overwritten.":"Firebase save failed. Keep this tab open and retry or export your work.");
+   return false
+  }finally{vaultWriting=false;writeTask=null}
+ })();
+ return writeTask
+}
+async function cloudPDF(k,provided){
+ const candidate=state.active,a=provided||d(),text=a[k],style=cloudStyle(a.design?.[k]),name=docName(k,provided);
+ if(!text?.trim())return toast("Add document text first.");
+ const ok=await syncVault();
+ if(!ok){toast("Firebase save not confirmed. Downloading your current draft.");return downloadPDF(text,name,style)}
+ const stored=Object.keys(vaultIndex.files).map(h=>cloudByHash(h)).find(x=>x?.record.candidate===candidate&&x.record.id===(provided?.id||a.recordId));
+ if(stored?.pdf[k]&&stored.record[k]===text&&JSON.stringify(stored.record.design[k])===JSON.stringify(style))return download(name+".pdf",stored.pdf[k],"application/pdf");
+ downloadPDF(text,name,style)
+}
+function cloudByHash(h){for(const x of recordCache.values())if(x.hash===h)return x.value}
+function mergeLegacy(old,idx){
+ const map=old.profiles.map(pr=>idx.names.findIndex(n=>n===normal(pr.name)||n.split(" ")[0]===normal(pr.name)));
+ if(map.includes(-1)||map[0]===map[1])throw Error("Names");
+ state.active=map[old.active]??0;
+ for(const [i,n] of map.entries()){
+  const pr=old.profiles[i];
+  if((!idx.schema||!state.profiles[n].experience)&&(pr.experience||pr.rawCV))state.profiles[n]={...blankProfile(n+1),...pr};
+  const draft=old.drafts[i];
+  if(!state.drafts[n].title&&draft?.title){
+   const record=state.applications.find(x=>x.id===draft.recordId&&x.candidate===n);
+   const preview=record&&record.documentVersion===2&&draft.description===record.description?originalDrafts(record,focusProfile(state.profiles[n],record),analyze(record,state.profiles[n])):null;
+   state.drafts[n]=(preview&&draft.cv===preview.cv&&draft.letter===preview.letter)?{...draft,cv:record.cv,letter:record.letter,design:record.design}:draft
+  }
+  if(!state.learning[n].length)state.learning[n]=old.learning?.[i]||[];
+  const scans=JSON.parse(localStorage.getItem("financepath-scan-"+i)||"[]");
+  streams[n].jobs=[...new Map([...streams[n].jobs,...scans].filter(j=>eligibleTime(j)).map(j=>[j.url,j])).values()]
+ }
+ for(const a of old.applications){
+  const n=map[a.candidate],current=state.applications.find(b=>b.candidate===n&&(a.id===b.id||a.url&&a.url===b.url));
+  if(!current){state.applications.push({...a,candidate:n});continue}
+  if(!a.cv&&!a.letter)continue;
+  if(current.cv===a.cv&&current.letter===a.letter&&JSON.stringify(canonicalJob(a).design)===JSON.stringify(canonicalJob(current).design))continue;
+  const pr=focusProfile(state.profiles[n],a),prior=originalDrafts(a,pr,analyze(a,pr));
+  if(a.cv===prior.cv&&a.letter===prior.letter&&!Object.keys(a.design||{}).length)continue;
+  if(!idx.schema){Object.assign(current,a,{candidate:n});continue}
+  if(current.cv===a.cv&&current.letter===a.letter&&Object.keys(a.design||{}).length&&Object.values(current.design||{}).every(x=>x.theme==="Classic"&&x.fit)){
+   current.design=canonicalJob(a).design;continue
+  }
+  if(current.documentVersion===2&&a.cv===current.cv&&a.letter===current.letter&&!Object.keys(a.design||{}).length)continue;
+  if(current.documentVersion===2&&a.cv===current.cv&&a.letter.replace(/^\d{1,2} [A-Za-z]+ 20\d\d$/m,"")===current.letter.replace(/^\d{1,2} [A-Za-z]+ 20\d\d$/m,"")&&JSON.stringify(canonicalJob(a).design)===JSON.stringify(canonicalJob(current).design))continue;
+  const copy={...a,candidate:n,id:uid(),jobId:uid(),url:"",title:a.title+" (browser copy)",approved:false};
+  state.applications.push(copy)
+ }
+ for(const key of ["searchLog","customJobs"]){
+  const prior=old[key]||[];
+  state[key]=[...(state[key]||[]),...prior.map(a=>({...a,...(a.candidate!=null?{candidate:map[a.candidate]}:{}),...(a.owner!=null?{owner:map[a.owner]}:{})}))]
+ }
 }
 async function connectVault(file){
- if(vaultLoading||vaultWriting)return;
- vaultLoading=true;vaultNote("Loading encrypted documents…");
+ if(vaultLoading||vaultWriting||vault)return;
+ vaultLoading=true;
+ $("#app").innerHTML='<div class="loading-workspace">Opening encrypted documents from Firebase…</div>';
  try{
- const api=await vaultOpen(file),{value:idx,tag}=await api.read("index");
- if(!idx||!tag||idx.profiles.length!==2)throw Error();
- const jobs=[],keys=Object.keys(idx.files);
- for(let i=0;i<keys.length;i+=5)await Promise.all(keys.slice(i,i+5).map(async hash=>{
-  if(!/^[a-f0-9]{64}$/.test(hash))throw Error();
-  const a=(await api.read("jobs/"+hash)).value;
-  if(!a||await digestText(JSON.stringify([a.candidate,a.id,a]))!==hash)throw Error();
-  jobs.push(a)
- }));
- const map=state.profiles.map(pr=>pr.name.trim()?idx.names.findIndex(n=>n===normal(pr.name)||n.split(" ")[0]===normal(pr.name)):-1);
- if(map.some((n,i)=>n===-1&&state.profiles[i].name.trim())||map[0]===map[1]&&map[0]>=0)throw Error();
- if(map[0]<0)map[0]=map[1]===0?1:0;if(map[1]<0)map[1]=1-map[0];
- const before=structuredClone(state);
- let conflicts=0;
- for(const [i,n] of map.entries()){
-  const pr=state.profiles[i];
-  if(!pr.experience.trim()&&!pr.rawCV.trim())state.profiles[i]={...blankProfile(i+1),...idx.profiles[n]};
-  for(const a of jobs.filter(x=>x.candidate===n)){
-   const existing=state.applications.find(x=>x.candidate===i&&(x.id===a.id||a.url&&x.url===a.url));
-   if(!existing)state.applications.push({...a,candidate:i});
-   else if(!existing.cv&&!existing.letter)Object.assign(existing,{cv:a.cv,letter:a.letter});
-   else if(existing.cv!==a.cv||existing.letter!==a.letter){
-    if(Date.parse(a.updated)>Date.parse(existing.updated)){
-     const active=state.drafts[i];
-     if(active.recordId===existing.id&&(active.cv!==existing.cv||active.letter!==existing.letter)){conflicts++;continue}
-     Object.assign(existing,{cv:a.cv,letter:a.letter,updated:a.updated,design:a.design,approved:false});
-     if(active.recordId===existing.id)Object.assign(active,{cv:a.cv,letter:a.letter,updated:a.updated,design:a.design});
-    }
+  const api=await vaultOpen(file),{value:idx,tag}=await api.read("index");
+  if(!idx||!tag||idx.profiles.length!==2)throw Error();
+  const apps=await pool(Object.keys(idx.files),h=>checkedJob(api,h));
+  const {scans,...extra}=idx.workspace||{};
+  state={...fresh(),...extra,profiles:idx.profiles.map((pr,i)=>({...blankProfile(i+1),...pr})),applications:apps};
+  streams.forEach((s,i)=>{s.loaded=true;s.jobs=(scans?.[i]||[]).filter(j=>eligibleTime(j))});
+  localOriginal=localStorage.getItem("financepath-v1");
+  if(localOriginal){
+   const old=JSON.parse(localOriginal);
+   if(old.profiles?.length===2&&old.profiles.some(pr=>pr.name||pr.rawCV||pr.experience)||old.applications?.length){
+    mergeLegacy(old,idx);
+    const path="imports/"+await digestText(localOriginal);
+    try{await api.put(path,old)}catch(e){if(e.message!=="Conflict")throw e}
+    if(JSON.stringify((await api.read(path)).value)!==JSON.stringify(old))throw Error();
+    legacyPending=true
    }
   }
- }
- if(!save()){state=before;throw Error()}
- localStorage.setItem("fp-recovery-v1",JSON.stringify(file));
- vaultIndex=idx;vaultTag=tag;vault=conflicts?null:api;
- vaultMessage=conflicts?"Newer cloud edits found. Local copies preserved. Export before restoring in a clean browser.":"Firebase connected · "+keys.length+" encrypted job files";
- if(route==="daily"||route==="profiles"||route==="tracker")render();
- }catch{vaultNote("Could not verify backup or match names. Check the recovery file and connection.")}
- finally{vaultLoading=false;if(vault){upgradeDocuments();if(prepareJobs()&&route==="daily")render();scheduleVault()}}
+  localStorage.setItem("fp-recovery-v1",JSON.stringify(file));
+  vaultIndex=idx;vaultTag=tag;vault=api;vaultLoading=false;
+  vaultMessage="Firebase documents loaded";
+  upgradeDocuments();prepareJobs();openWorkspace();scheduleVault();
+ }catch(e){vaultLoading=false;gate(e.message==="Names"?"The browser profiles do not match this workspace. The original profiles have been kept.":"Could not verify the Firebase files. Check your connection and recovery file. No browser records were removed.")}
 }
+async function boot(){
+ try{const file=JSON.parse(localStorage.getItem("fp-recovery-v1")||"null");if(file)return connectVault(file)}catch{}
+ gate("Your CVs and letters are encrypted in Firebase. No Google sign in is needed.")
+}
+window.addEventListener("beforeunload",e=>{if(dirty||vaultWriting){e.preventDefault();e.returnValue=""}});
+window.addEventListener("online",()=>{if(dirty)syncVault()});
+document.addEventListener("visibilitychange",()=>{if(document.hidden&&dirty)syncVault()});
 function prepareJobs(){
- if(staleTab||vaultLoading)return 0;
+ if(staleTab||vaultLoading||!vault)return 0;
  let count=0;
  for(const [i,pr] of state.profiles.entries()){
   if(!pr.name.trim()||!(pr.experience.trim()||pr.rawCV.trim()))continue;
@@ -1863,12 +1961,12 @@ function queueDocuments(){clearTimeout(prepareTimer);prepareTimer=setTimeout(()=
 document.addEventListener("click",e=>{
  const action=e.target.closest("[data-vault]")?.dataset.vault;
  if(action==="open")$("#vault-file").click();
- if(action==="sync")syncVault();
+ if(action==="sync")syncVault();if(action==="retry")boot();
  if(action==="prepare"){const n=prepareJobs();render();toast(n+" new document pairs. Existing edits kept.")}
 });
 document.addEventListener("change",async e=>{
  if(e.target.id!=="vault-file"||!e.target.files[0])return;
- try{await connectVault(JSON.parse(await e.target.files[0].text()))}catch{vaultNote("Select a valid private recovery file.")}
+ try{await connectVault(JSON.parse(await e.target.files[0].text()))}catch{gate("Select a valid private recovery file.")}
 });
 
 enrichDictionary();
