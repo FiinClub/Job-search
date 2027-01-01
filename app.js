@@ -67,7 +67,7 @@ const blankProfile=(i)=>({name:"",label:"Candidate "+i,email:"",phone:"",city:"A
 const blankDraft=()=>({title:"",company:"",city:"",type:"Unspecified",domain:"FP&A & Controlling",url:"",description:"",keywords:"",language:"English",source:"Manual JD",cv:"",letter:"",analysis:null,jobId:"",updated:"",tab:"cv",postedAt:"",proof:"",closeAt:""});
 const fresh=()=>({version:1,active:0,profiles:[blankProfile(1),blankProfile(2)],drafts:[blankDraft(),blankDraft()],applications:[],liveJobs:[],customJobs:[],lastFeed:"",feedStatus:"",learning:[[],[]]});
 let state=fresh();try{const saved=JSON.parse(localStorage.getItem("financepath-v1")||"null");if(saved&&saved.version===1){state={...fresh(),...saved};state.profiles=state.profiles.slice(0,2).map((p,i)=>({...blankProfile(i+1),...p}));state.drafts=state.drafts.slice(0,2).map(d=>({...blankDraft(),...d}));if(state.profiles.length!==2||state.drafts.length!==2)state=fresh()}}catch{}
-let route="studio",modal=null,mobile=false,loading=false,filter={q:"",city:"All Germany",type:"All types",domain:"All domains",sort:"Recommended"},trackerFilter="All statuses",profileTab=0,trackerAll=false;
+let route="daily",modal=null,mobile=false,loading=false,filter={q:"",city:"All Germany",type:"All types",domain:"All domains",sort:"Recommended"},trackerFilter="All statuses",profileTab=0,trackerAll=false;
 const p=()=>state.profiles[state.active],d=()=>state.drafts[state.active],person=i=>state.profiles[i].name.trim()||state.profiles[i].label,initials=x=>x.trim().split(/\s+/).slice(0,2).map(s=>s[0]?.toUpperCase()).join("")||"FP",allJobs=()=>[...state.customJobs,...state.liveJobs,...batchMatches(p(),Object.values(cache).map(x=>x.job)).map(x=>x.j)].filter(j=>(j.owner??j.candidate??state.active)===state.active&&eligibleTime(j));
 function recordSearch(source,query,city,url){
  if(!query?.trim())return;
@@ -170,7 +170,7 @@ function importPerson(bundle,i){
 function boardSource(url,fallback="Manual JD"){
  let host="";
  try{host=new URL(url).hostname.toLowerCase()}catch{return fallback||"Manual JD"}
- for(const [domain,name] of [["linkedin.com","LinkedIn"],["xing.com","XING"],["stepstone.de","Stepstone"],["indeed.de","Indeed"],["indeed.com","Indeed"],["berlinstartupjobs.com","Berlin Startup Jobs"],["wellfound.com","Wellfound"]]){
+ for(const [domain,name] of [["linkedin.com","LinkedIn"],["xing.com","XING"],["stepstone.de","Stepstone"],["indeed.de","Indeed"],["indeed.com","Indeed"],["berlinstartupjobs.com","Berlin Startup Jobs"],["wellfound.com","Wellfound"],["arbeitnow.com","Arbeitnow"],["arbeitsagentur.de","Bundesagentur"],["efinancialcareers.de","eFinancialCareers"],["jobteaser.com","JobTeaser"]]){
   if(host===domain||host.endsWith("."+domain))return name;
  }
  return fallback&&fallback!=="Manual JD"?fallback:host.replace(/^www\./,"");
@@ -295,7 +295,7 @@ const termsFor={
 };
 for(const x of bank)if(termsFor[x[0]])x[1]=termsFor[x[0]];
 function requirementText(s){
- return String(s||"").replace(/German (?:Commercial Code|GAAP|statutory|accounting (?:law|principles)|entities|market|subsidiaries|banking GAAP|group)\b/gi,m=>m.replace(/^German/i,"local"));
+ return String(s||"").replace(/Posting in English\. No German requirement stated\.|No German (?:requirement|required)|German (?:is )?(optional|a plus|not required)/gi,"").replace(/German (?:Commercial Code|GAAP|statutory|accounting (?:law|principles)|entities|market|subsidiaries|banking GAAP|group)\b/gi,m=>m.replace(/^German/i,"local"));
 }
 function analyze(job,pr){
  pr=focusProfile(pr,job);
@@ -495,11 +495,11 @@ const tags=(arr,cls="")=>'<div class="tags">'+arr.map(x=>'<span class="tag '+cls
 const section=(label,content,action="")=>'<section class="card"><div class="card-head"><h2>'+esc(label)+'</h2>'+action+'</div>'+content+'</section>';
 const empty=(title,desc,action="",icon="file")=>'<div class="no-data">'+ic(icon)+'<h3>'+esc(title)+'</h3><p>'+esc(desc)+'</p>'+(action||"")+'</div>';
 const field=(label,key,value,placeholder="",options=null,full=false,ta=false,target="profile",hint="")=>'<div class="field '+(full?"full":"")+'"><label class="label" for="'+target+'-'+key+'">'+esc(label)+'</label>'+(options?'<select id="'+target+'-'+key+'" data-'+target+'="'+key+'">'+opt(options,value)+'</select>':ta?'<textarea id="'+target+'-'+key+'" data-'+target+'="'+key+'" placeholder="'+esc(placeholder)+'" '+(key==="description"?'style="min-height:180px"':"")+'>'+esc(value)+'</textarea>':'<input id="'+target+'-'+key+'" data-'+target+'="'+key+'" value="'+esc(value)+'" placeholder="'+esc(placeholder)+'">')+(hint?'<div class="mini">'+esc(hint)+'</div>':"")+'</div>';
-const navs=[["pipeline","layers","Job pipeline"],["dashboard","dashboard","Overview"],["jobs","search","Find opportunities"],["studio","file","Tailoring studio"],["tracker","briefcase","Applications"],["skills","chart","Skills & trends"],["profiles","users","Candidate profiles"],["platforms","link","Job boards & alerts"]];
-function render(){const pr=p(),nav=navs.find(n=>n[0]===route)||navs[0];$("#app").innerHTML='<div class="app-shell"><div class="mobile-overlay '+(mobile?"open":"")+'" data-act="menu"></div><aside class="sidebar '+(mobile?"open":"")+'"><div class="logo"><div class="logo-mark">F</div><div><b>FinancePath</b><small>GERMANY CAREER HUB</small></div></div><div class="nav-caption">Workspace</div>'+navs.slice(0,6).map(n=>navLink(n)).join("")+'<div class="nav-caption">Settings</div>'+navs.slice(6).map(n=>navLink(n)).join("")+'<div class="sidebar-footer"><div style="display:flex;align-items:center;gap:7px;color:#dcf0eb;font-size:.86rem">'+ic("lock")+' Private workspace</div><small>Private documents stay on this device. Switching candidates changes the active workspace.</small><div class="tiny" style="margin-top:7px">Back up your data in Candidate profiles.</div></div></aside><div class="main"><header class="topbar"><div class="topbar-left"><button class="btn icon mobile-toggle" data-act="menu" aria-label="Open menu">'+ic("menu")+'</button><span>FinancePath &nbsp; / &nbsp; '+esc(nav[2])+'</span></div><div class="topbar-right">'+badge("Germany","green")+'<div class="divider"></div><div class="candidate-switch"><div class="avatar">'+esc(initials(person(state.active)))+'</div><select id="active-candidate" aria-label="Active candidate"><option value="0" '+(state.active===0?'selected':'')+'>'+esc(person(0))+'</option><option value="1" '+(state.active===1?'selected':'')+'>'+esc(person(1))+'</option></select></div></div></header><main class="main-content" id="main-content">'+({pipeline,dashboard, jobs, studio, tracker, skills,profiles,platforms:channels}[route]||dashboard)()+'<div class="footer-note">FinancePath Germany · Personal career workspace · Scores estimate text coverage. Review each application.</div></main></div></div>'+(modal?modalHTML():"");scheduleExpiry();clearTimeout(paperTimer);if($("#paper-view")||paperURL)paintPaper();if(expanded&&route==="studio"&&(d().cv||d().letter))expandPaper(true);else expanded=false}
+const navs=[["daily","search","Daily matches"],["pipeline","layers","Job pipeline"],["dashboard","dashboard","Overview"],["jobs","search","Find opportunities"],["studio","file","Tailoring studio"],["tracker","briefcase","Applications"],["skills","chart","Skills & trends"],["profiles","users","Candidate profiles"],["platforms","link","Job boards & alerts"]];
+function render(){const pr=p(),nav=navs.find(n=>n[0]===route)||navs[0];$("#app").innerHTML='<div class="app-shell"><div class="mobile-overlay '+(mobile?"open":"")+'" data-act="menu"></div><aside class="sidebar '+(mobile?"open":"")+'"><div class="logo"><div class="logo-mark">F</div><div><b>FinancePath</b><small>GERMANY CAREER HUB</small></div></div><div class="nav-caption">Workspace</div>'+navs.slice(0,7).map(n=>navLink(n)).join("")+'<div class="nav-caption">Settings</div>'+navs.slice(7).map(n=>navLink(n)).join("")+'<div class="sidebar-footer"><div style="display:flex;align-items:center;gap:7px;color:#dcf0eb;font-size:.86rem">'+ic("lock")+' Private workspace</div><small>Private documents stay on this device. Switching candidates changes the active workspace.</small><div class="tiny" style="margin-top:7px">Back up your data in Candidate profiles.</div></div></aside><div class="main"><header class="topbar"><div class="topbar-left"><button class="btn icon mobile-toggle" data-act="menu" aria-label="Open menu">'+ic("menu")+'</button><span>FinancePath &nbsp; / &nbsp; '+esc(nav[2])+'</span></div><div class="topbar-right">'+badge("Germany","green")+'<div class="divider"></div><div class="candidate-switch"><div class="avatar">'+esc(initials(person(state.active)))+'</div><select id="active-candidate" aria-label="Active candidate"><option value="0" '+(state.active===0?'selected':'')+'>'+esc(person(0))+'</option><option value="1" '+(state.active===1?'selected':'')+'>'+esc(person(1))+'</option></select></div></div></header><main class="main-content" id="main-content">'+({daily,pipeline,dashboard, jobs, studio, tracker, skills,profiles,platforms:channels}[route]||dashboard)()+'<div class="footer-note">FinancePath Germany · Personal career workspace · Scores estimate text coverage. Review each application.</div></main></div></div>'+(modal?modalHTML():"");scheduleExpiry();clearTimeout(paperTimer);if($("#paper-view")||paperURL)paintPaper();if(expanded&&route==="studio"&&(d().cv||d().letter))expandPaper(true);else expanded=false}
 function navLink(n){return '<button class="nav-link '+(route===n[0]?"on":"")+'" data-act="navigate" data-page="'+n[0]+'">'+ic(n[1])+esc(n[2])+'</button>'}
 function go(r){if(r==="pipeline"&&route!=="pipeline")pipe=pipeDefault();route=r;mobile=false;modal=null;render();window.scrollTo({top:0,behavior:"instant"})}
-function candidateChange(i){if(i===state.active||![0,1].includes(i))return;expanded=false;dragFrom=null;clearTimeout(fitTimer);clearTimeout(paperTimer);keepListing(i);showArchive=false;trackerAll=false;trackerFilter="All statuses";pipe=pipeDefault();state.active=i;jobBatch=streams[i].jobs;batchStatus=streams[i].message;save();filter={q:"",city:p().city||"All Germany",type:"All types",domain:"All domains",sort:"Recommended"};modal=null;startInbox(i);render()}
+function candidateChange(i){manualChoice=false;dailyId=dailyQuery=dailySource=dailyLang="";dailyAll=false;if(i===state.active||![0,1].includes(i))return;expanded=false;dragFrom=null;clearTimeout(fitTimer);clearTimeout(paperTimer);keepListing(i);showArchive=false;trackerAll=false;trackerFilter="All statuses";pipe=pipeDefault();state.active=i;jobBatch=streams[i].jobs;batchStatus=streams[i].message;save();filter={q:"",city:p().city||"All Germany",type:"All types",domain:"All domains",sort:"Recommended"};modal=null;startInbox(i);render()}
 function stat(label,value,note,icon){return '<div class="card stat"><div class="stat-top"><div class="small" style="font-weight:650">'+esc(label)+'</div><span class="stat-icon">'+ic(icon)+'</span></div><div class="value">'+esc(value)+'</div><div class="small">'+esc(note)+'</div></div>'}
 function jobRow(j){const a=analyze(j,p());return '<div class="job-row"><div class="company-icon">'+esc(initials(j.company))+'</div><div class="job-main"><button class="inline-link job-title" data-act="details" data-id="'+esc(j.id)+'">'+esc(j.title)+'</button><div class="job-meta">'+esc(j.company)+' · '+esc(j.city)+" · "+esc(ageTag(j))+'</div><div class="tags">'+badge(j.type,"blue")+' '+(a.score!==null?badge(a.score+"% keyword match","green"):badge(j.domain))+'</div></div><div class="job-actions">'+btn("Tailor","tailor","sm secondary",'data-id="'+esc(j.id)+'"')+btn(isSaved(j)?"Saved":"Save","save-job","sm",'data-id="'+esc(j.id)+'"',isSaved(j)?"check":"bookmark")+'</div></div>'}
 function recommended(){return pipelineRows().filter(r=>!["Offer","Applied","Interview","Rejected","Withdrawn"].includes(r.stage)).sort((a,b)=>b.rank-a.rank).map(r=>r.j)}
@@ -576,7 +576,7 @@ function reviewPanel(a){
  return section("Recruiter review",result);
 }
 function cleanDraft(s){
- return s.split("\n").map(line=>line.replace(/^\s*[-–—•*]+\s*/,"").replace(/\s+[–—-]\s+/g," to ").replace(/\s*\/\s*/g," ").replace(/\s*\|\s*/g,", ").replace(/\s+/g," ").trim()).join("\n").replace(/\n{3,}/g,"\n\n").trim();
+ return s.replace(/\([mfwxd](?:\s*\/\s*[mfwxd]){1,4}\)/gi,"").replace(/S\/4HANA/gi,"S4HANA").replace(/(\d)\/(\d)/g,"$1.$2").replace(/(\d)\s*[-–—]\s*(?=\d)/g,"$1 to ").replace(/[^\s,]+@[^\s,]+|[-–—]+/g,v=>v.includes("@")?v:" ").split("\n").map(line=>line.replace(/^\s*[-–—•*]+\s*/,"").replace(/\s+[–—-]\s+/g," to ").replace(/\s*\/\s*/g," ").replace(/\s*\|\s*/g,", ").replace(/\s+/g," ").trim()).join("\n").replace(/\n{3,}/g,"\n\n").trim();
 }
 function writeDrafts(j,pr,a){
  const de=j.language==="German",name=pr.name.trim(),contact=[pr.email,pr.phone,pr.location].filter(Boolean).join(", ");
@@ -597,10 +597,10 @@ function writeDrafts(j,pr,a){
  const line=exp.split("\n").map(l=>l.replace(/^\s*[-•*]\s*/,"").trim()).filter(l=>l.length<220&&/^(prepared|managed|reviewed|processed|tracked|reconciled|supported|created|monitored|built|reduced|improved|analysed|analyzed|developed|led)\b/i.test(l)).sort((a,b)=>rank(b)-rank(a))[0];
  const sentence=s=>s?.trim()?s.trim().replace(/([^.!?])$/,"$1."):"";
  const person=j.manager?.trim()&&/^https:\/\/[^\s]+$/i.test(j.sourceLink||"")?j.manager.trim():"";
- const motivation=sentence(j.whyHere)|| (de?"Die Position "+j.title+" bei "+j.company+" entspricht meinem beruflichen Ziel.":"I am applying for the "+j.title+" position at "+j.company+".");
+ const idea=contribution(j); const motivation=sentence(j.whyHere)||(!de&&idea?"I am drawn to the "+j.title+" role at "+j.company+" because "+idea[2]+".":"")|| (de?"Die Position "+j.title+" bei "+j.company+" entspricht meinem beruflichen Ziel.":"I am applying for the "+j.title+" position at "+j.company+".");
  const example=proof||(!de&&line)||"";
  const action=de?example:proof&&!/^(reduced|improved|increased|achieved|delivered|saved|cut|raised|built|created|completed|grew|accelerated|shortened|processed|managed|supported|prepared|developed|led)\b/i.test(proof)?proof:example?/^I\b/.test(example)?example:"I "+example[0].toLowerCase()+example.slice(1):"";
- const how=sentence(j.howHelp)||(focus?(de?"Ich möchte meine Erfahrung mit "+focus+" in Ihr Team einbringen.":"I would bring my experience with "+focus+" to your team."):"");
+ const how=sentence(j.howHelp)||(!de&&idea?"At "+j.company+", I would "+idea[3]+".":"")||(focus?(de?"Ich möchte meine Erfahrung mit "+focus+" in Ihr Team einbringen.":"I would bring my experience with "+focus+" to your team."):"");
  const letter=[name,contact,j.company,(de?"Bewerbung als ":"Application for ")+j.title,de?(person?"Guten Tag "+person+",":"Sehr geehrte Damen und Herren,"):(person?"Dear "+person+",":"Dear Hiring Team,"),motivation,sentence(action),how,de?"Verfügbarkeit: "+availability+". Gerne erläutere ich Ihnen meine Erfahrungen in einem persönlichen Gespräch.":(availability==="As soon as possible"?"I can start as soon as possible":"Availability: "+availability)+". I would welcome a conversation about your priorities for this role.",(de?"Mit freundlichen Grüßen":"Kind regards,")+"\n"+name];
  return {cv:cleanDraft(out.filter(Boolean).join("\n\n")),letter:cleanDraft(letter.filter(Boolean).join("\n\n"))};
 }
@@ -753,7 +753,7 @@ function initialLoad(list){
  });
  if(changed)save();
 }
-async function boot(){
+async function boot(){readCoverage();refreshDirect();setInterval(()=>{if(!document.hidden){readCoverage();refreshDirect()}},3600000);
  repairSourceLabels();
  profileNotice="Export a backup for the selected profile before clearing browser data.";
  filter.city=p().city||"All Germany";
@@ -777,7 +777,7 @@ function clearExpired(){
 }
 function scheduleExpiry(){
  clearTimeout(timer);
- const now=nowMs(),times=[...activeApplications(),...state.liveJobs,...state.customJobs,...jobBatch].filter(j=>eligibleTime(j,now)).map(j=>Math.min(Date.parse(j.postedAt)+maxAge+1,j.closeAt?Date.parse(j.closeAt):Infinity));
+ const now=nowMs(),times=[...activeApplications(),...state.liveJobs,...state.customJobs,...jobBatch,...direct].filter(j=>eligibleTime(j,now)).map(j=>Math.min(Date.parse(j.postedAt)+maxAge+1,j.closeAt?Date.parse(j.closeAt):Infinity));
  if(!times.length)return;
  timer=setTimeout(()=>{clearExpired();syncVisible();if(modal?.kind?.startsWith("pipe-")&&!pipelineRows().some(r=>r.key===modal.key))modal=null;
    if(modal?.kind==="job"&&!pipelineRows().some(r=>r.j.id===modal.id))modal=null;
@@ -946,7 +946,7 @@ async function loadPosting(file){
 }
 // Profile comparisons share the vacancy only. Personal evidence stays in its own slot.
 function extraRequirements(kw,text){
- const extra=["Tableau","Looker","SQL","Python","RStudio","DAX","Power Automate","Snowflake","Databricks","Alteryx","Salesforce","SAP FI","SAP CO","SAP BW","SAP HANA","Workday","Oracle","NetSuite","QuickBooks","Xero","Jira","Confluence","HubSpot","Google Analytics","Google Sheets","Figma","JavaScript","React","AWS","Azure","Git","Docker","Kubernetes","Project management","Stakeholder management","Business development","Market research","Customer success","Procurement","Supply chain","Process improvement","Forecasting","Revenue recognition","Financial modelling","Risk management","GAAP","US GAAP","IFRS 9","IFRS 16","Basel III","MiFID II","GDPR","DSGVO","SOX","BaFin","SWIFT","SEPA","Trade finance","Credit risk","Fraud prevention","Transaction monitoring","Adverse media","Sanctions screening","Reconciliation","Accounts payable","Accounts receivable","Journal entries","General ledger","Month end close","Payroll","Debitorenbuchhaltung","Kreditorenbuchhaltung","Finanzbuchhaltung","Bilanzierung","Jahresabschluss","Kostenrechnung","Liquiditätsplanung"];
+ const extra=["VLOOKUP","XLOOKUP","Tableau","Looker","SQL","Python","RStudio","DAX","Power Automate","Snowflake","Databricks","Alteryx","Salesforce","SAP FI","SAP CO","SAP BW","SAP HANA","Workday","Oracle","NetSuite","QuickBooks","Xero","Jira","Confluence","HubSpot","Google Analytics","Google Sheets","Figma","JavaScript","React","AWS","Azure","Git","Docker","Kubernetes","Project management","Stakeholder management","Business development","Market research","Customer success","Procurement","Supply chain","Process improvement","Forecasting","Revenue recognition","Financial modelling","Risk management","GAAP","US GAAP","IFRS 9","IFRS 16","Basel III","MiFID II","GDPR","DSGVO","SOX","BaFin","SWIFT","SEPA","Trade finance","Credit risk","Fraud prevention","Transaction monitoring","Adverse media","Sanctions screening","Reconciliation","Accounts payable","Accounts receivable","Journal entries","General ledger","Month end close","Payroll","Debitorenbuchhaltung","Kreditorenbuchhaltung","Finanzbuchhaltung","Bilanzierung","Jahresabschluss","Kostenrechnung","Liquiditätsplanung"];
  for(const name of extra){
   const aliases=name==="Financial modelling"?[name,"Financial modeling"]:[name];
   if(aliases.some(a=>contains(text,a))&&!kw.some(k=>[k.name,...k.aliases].some(a=>aliases.some(b=>normal(a)===normal(b)))))
@@ -1141,7 +1141,7 @@ function fitPages(text,style={}){
 }
 function parts(text){return text.split(/\n[ \t]*\n+/)}
 function editorTop(j){
- return '<div class="paper-top"><div><b style="color:#0d766d">'+esc(person(state.active))+'</b><div class="small">'+esc(j.title)+' · '+esc(j.company)+'</div></div><div class="button-group"><button class="btn sm secondary" type="button" data-wide>Expand editor</button>'+btn("Download PDF","print-doc","sm primary","","download")+'</div></div>';
+ return '<div class="paper-top"><div><b style="color:#0d766d">'+esc(person(state.active))+'</b><div class="small">'+esc(j.title)+' · '+esc(j.company)+'</div></div><div class="button-group"><button class="btn sm secondary" type="button" data-dm="times">Print in Times New Roman</button><button class="btn sm secondary" type="button" data-wide>Expand editor</button>'+btn("Download PDF","print-doc","sm primary","","download")+'</div></div>';
 }
 let expanded=false;
 function expandPaper(value){
@@ -1267,7 +1267,7 @@ async function verifiedJob(id,revision,packet){
 function syncVisible(){
  const i=state.active,items=[...Object.values(cache).map(x=>x.job),...streams[i].jobs].filter(j=>eligibleTime(j));
  jobBatch=[...new Map(items.map(j=>[j.url,j])).values()];batchStatus=streams[i].message;
- const status=$("#delivery-state");if(status)status.textContent=syncText();
+ if(route==="daily"){drawDaily();scheduleExpiry()} const status=$("#delivery-state");if(status)status.textContent=syncText();
  const el=$("#batch-results");if(el)el.innerHTML=batchPanel();
 }
 function syncText(){
@@ -1340,6 +1340,227 @@ function startInbox(i){
  if(feedStarted)return;
  feedStarted=true;
  restoreCache().then(watchIndex);
+}
+
+let manualChoice=false,dailyId="",dailySource="",dailyQuery="",dailyLang="",dailyAll=false,checkInfo=null,direct=[],directStatus="",directBusy=false,dailyRows=[];
+function languageBand(j){
+ const s=requirementText(j.description),need=findLevel(s,"German"),have=findLevel(p().languages,"German");
+ if(need)return cfLevels.indexOf(need)>cfLevels.indexOf(have)?4:2;
+ if(/fluent German|fließend\w* Deutsch|verhandlungssicher\w* Deutsch|native German|German fluency|German.{0,18}fluent/i.test(s))return 4;
+ if(/German (is )?(optional|a plus|not required)|no German require/i.test(j.description))return 0;
+ if(/\b(German|Deutsch\w*)\b/i.test(s))return /\b(English|Englisch\w*)\b/i.test(s)?1:3;
+ return /\b(English|Englisch\w*)\b/i.test(s)?0:3
+}
+const bands=["English listed · no German requirement detected","English and German · verify level","German within profile level","Language unclear","German above profile or fluency check"];
+function dailyMatches(){
+ const seen=new Set(),out=[];
+ for(const j of [...direct,...jobBatch,...activeApplications()]){
+  if(!eligibleTime(j)||!safeURL(j.url))continue;
+  const key=normal([j.title,j.company,j.city].join(" "));
+  if(seen.has(j.url)||seen.has(key))continue;
+  seen.add(j.url);seen.add(key);
+  const a=analyze(j,p()),lang=languageBand(j),outside=p().types?.length&&p().types.length<types.length&&!p().types.includes(j.type);
+  const senior=/\b(senior|principal|head of|director|staff|lead)\b/i.test(j.title);
+  out.push({j,a,lang,outside,senior,source:boardSource(j.url,j.source),id:j.url})
+ }
+ return out.sort((x,y)=>x.lang-y.lang||Number(x.senior)-Number(y.senior)||(y.a.fit??-1)-(x.a.fit??-1)||Date.parse(y.j.postedAt)-Date.parse(x.j.postedAt))
+}
+function equivalent(j,a){
+ const names=a.matched.map(k=>k.name).filter(s=>/account|audit|report|analysis|reconcil|payment|kyc|risk|banking|compliance|controlling|planning|operations/i.test(s));
+ if(!names.length)return "";
+ const title=focusProfile(p(),j).experience?.split("\n")[0]?.split("|")[0]?.trim();
+ if(!title)return "";
+ return '<details><summary>Review experience wording</summary><p>Keep the original title and add a focus only if the duties belong to this role. Suggested wording for your review</p><b>'+esc(cleanDraft(title+", "+names.slice(0,2).join(" and ")))+'</b></details>'
+}
+function projectIdea(a){
+ const k=a.missing.find(x=>!/english|german|enrolment|degree|experience|university/i.test(x.name));
+ if(!k)return "";
+ const idea=/VLOOKUP|XLOOKUP|pivot/i.test(k.name)?"Create an invoice list and a vendor table. Use "+k.name+" in Excel to compare the records. Flag missing IDs and check totals against a manual sample.":/AML|KYC|fraud|risk|credit|compliance/i.test(k.name)?"Create 30 fictional customer records. Define three risk checks, flag exceptions and explain two decisions in a one page review.":/report|excel|power bi|sql|python|visual|analysis/i.test(k.name)?"Build a budget versus actual dashboard from fictional monthly sales and expenses. Check totals, explain three variances and share a chart with a short recommendation.":/account|ifrs|hgb|ledger|reconcil|payable|receivable|sap/i.test(k.name)?"Create a fictional invoice ledger and bank statement. Match payments, investigate five differences and document the correcting entries in a month end report.":k.exercise||"Use a public dataset to demonstrate one practical task and document your method and results.";
+ return '<details><summary>Practice project · '+esc(k.name)+'</summary><p>'+esc(idea)+' Add it to Projects only after you complete it. A practice project cannot replace a required credential.</p></details>'
+}
+function daily(){
+ return `<style>
+.dm{color:#192d42;line-height:1.55;font-size:14px}.dm small,.dm p{color:#526780}.dm small{display:block;font-size:13px}.dm .tools{display:flex;flex-wrap:wrap;gap:9px;align-items:center;margin:15px 0}.dm select,.dm input{width:auto;max-width:100%;padding:10px;border:1px solid #d5dfe6;background:white;border-radius:9px;font:inherit}.dm input{flex:1;min-width:150px}.dm-grid{display:grid;grid-template-columns:minmax(0, .9fr) minmax(0,1.25fr);gap:18px;align-items:start}.dm-list{max-height:76vh;overflow:auto}.dm-job,.dm-detail{border:1px solid #d7e1eb;background:white;border-radius:14px;padding:18px;overflow-wrap:anywhere}.dm-job{display:block;text-align:left;width:100%;font:inherit;color:inherit;margin:0 0 9px;cursor:pointer}.dm-job[aria-pressed=true],.dm-job:hover{background:#f0fbf8;border-color:#087a70;box-shadow:inset 4px 0 #087a70}.dm strong{display:block;font-size:16px}.dm h2{line-height:1.3;margin:8px 0}.dm b{color:#07675f}.dm-job b{float:right;padding-left:9px;font-size:17px}.dm summary{cursor:pointer;color:#09695e;font-weight:600}.dm details{border-top:1px solid #e1e9ed;padding:12px 0}.dm-chip{display:inline-block;background:#def6eb;color:#12654f;border-radius:7px;padding:4px 9px;margin:3px 4px 5px 0}.dm-gap{background:#fff1d8;color:#814707}.dm h4{margin:12px 0 4px}.dm-detail{padding:22px}.dm .dm-cov{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin:10px 0}@media(max-width:850px){.dm-grid{grid-template-columns:1fr}.dm-list{max-height:38vh}.dm-detail{padding:15px}}
+ </style>`+heading("Last 30 hours","Daily matches","English first, then bilingual roles and German within your recorded level.",'<button class="btn secondary" data-dm="refresh">Refresh public boards</button>')+
+ '<section class="dm"><div id="dm-status"></div><div class="tools"><input type="search" aria-label="Search daily jobs" placeholder="Role, company, city or skill" id="dm-q" value="'+esc(dailyQuery)+'"><select id="dm-source" aria-label="Portal"></select><select id="dm-lang" aria-label="Language"><option value="">All languages</option>'+bands.map((l,i)=>'<option value="'+i+'" '+(String(i)===dailyLang?'selected':'')+'>'+l+'</option>').join("")+'</select><label><input style="min-width:0" id="dm-all" type="checkbox" '+(dailyAll?'checked':'')+'> Include other job types</label></div><div id="dm-results"></div></section>'+ (queueMicrotask(drawDaily),"")
+}
+function drawDaily(){
+ const results=$("#dm-results");if(!results||route!=="daily")return;
+ const all=dailyMatches(),sources=[...new Set(all.map(r=>r.source))].sort();
+ if(!sources.includes(dailySource))dailySource="";
+ $("#dm-source").innerHTML='<option value="">All portals</option>'+sources.map(s=>'<option '+(dailySource===s?'selected':'')+'>'+esc(s)+'</option>').join("");
+ const status=$("#dm-status"),open=status.querySelector("details")?.open;
+ status.innerHTML='<small>'+esc(feedStatus)+' · '+esc(directStatus)+'</small><details '+(open?'open':'')+'><summary>Portal coverage · '+(checkInfo?'Last shared search '+esc(new Date(checkInfo.checkedAt).toLocaleString("en-GB",{timeZone:"Europe/Berlin"}))+' Berlin time':'No verified search report yet')+'</summary><div class="dm-cov">'+(checkInfo?.portals||[]).map(([name,s])=>'<div><b>'+esc(name)+'</b><small>'+esc(s)+'</small></div>').join("")+'</div>Browser refresh checks public employer boards and Arbeitnow. Other portals depend on the scheduled search and access. Relative dates are conservative estimates.</details>';
+ dailyRows=all.filter(r=>(dailyAll||!r.outside)&&(!dailySource||r.source===dailySource)&&(!dailyLang||String(r.lang)===dailyLang)&&normal([r.j.title,r.j.company,r.j.description,r.j.city].join(" ")).includes(normal(dailyQuery)));
+ const chosen=(manualChoice&&dailyRows.find(r=>r.id===dailyId))||dailyRows[0],scroll=results.querySelector(".dm-list")?.scrollTop||0;
+ const count='<p><b>'+dailyRows.length+' of '+all.length+' jobs</b> · '+esc(person(state.active))+' · '+esc(dailyAll||p().types?.length===types.length?'All job types':p().types?.join(", ")||"All job types")+'</p>';
+ if(!chosen){results.innerHTML=count+'<div class="dm-detail">No recent jobs match these filters. Try another portal or check coverage above.</div>';return}
+ dailyId=chosen.id;
+ const {j,a,source,lang,outside,senior}=chosen,rec=recordFor(j);
+ const score=a=>a.fit==null?"Unrated":a.fit+"%";
+ const chips=(arr,gap)=>arr.map(k=>'<span class="dm-chip '+(gap?'dm-gap':'')+'">'+esc(k.name)+'</span>').join("")||"None detected";
+ results.innerHTML=count+'<div class="dm-grid"><div class="dm-list">'+dailyRows.map((r,i)=>'<button class="dm-job" data-dm="pick" data-row="'+i+'" aria-pressed="'+(r===chosen)+'"><b>'+score(r.a)+'</b><small>'+esc(r.source)+' · '+Math.floor((nowMs()-Date.parse(r.j.postedAt))/3600000)+'h ago'+(recordFor(r.j)?' · Saved':'')+'</small><strong>'+esc(r.j.title)+'</strong>'+esc(r.j.company)+'<small>'+esc(r.j.city)+' · '+esc(r.j.type)+'</small><small>'+bands[r.lang]+'</small></button>').join("")+'</div><article class="dm-detail"><b>'+score(a)+' keyword coverage · '+esc(source)+'</b><h2>'+esc(j.title)+'</h2>'+esc(j.company)+' · '+esc(j.city)+'<p>'+bands[lang]+(outside?' · Outside preferred job types':'')+(senior?' · Check seniority':'')+'</p>'+eligibilityBox(j,p())+
+ '<div class="tools">'+(a.hasEvidence&&p().name?'<button class="btn primary" data-dm="draft">'+(rec?.cv||rec?.letter?'Open saved drafts':'Create CV and cover letter')+'</button>':btn("Add your CV","navigate","primary",'data-page="profiles"'))+(!rec?'<button class="btn secondary" data-dm="save">Save job</button>':'')+externalLink("Original job",j.url)+'</div><small>'+a.matched.length+' of '+a.total+' detected terms supported. Weighted by importance. '+(j.summary?'Based on a summary. Review the original before applying.':'Check the original requirements before applying.')+'</small><h4>Matched in your profile</h4>'+chips(a.matched,false)+'<h4>Missing or unconfirmed</h4>'+chips(a.missing,true)+'<p>Confirm missing skills with an example before adding them.</p>'+equivalent(j,a)+projectIdea(a)+'<details><summary>Evidence behind the score</summary>'+a.matched.map(k=>'<p><b>'+esc(k.name)+'</b> '+esc(k.line)+'</p>').join("")+'</details><details open><summary>Job '+(j.summary?'summary':'description')+'</summary><p>'+nl(j.description)+'</p></details></article></div>';
+ results.querySelector(".dm-list").scrollTop=scroll
+}
+document.addEventListener("input",e=>{if(e.target.id==="dm-q"){dailyQuery=e.target.value;drawDaily()}});
+document.addEventListener("change",e=>{
+ const el=e.target;if(el.id==="dm-source")dailySource=el.value;else if(el.id==="dm-lang")dailyLang=el.value;else if(el.id==="dm-all")dailyAll=el.checked;else return;
+ drawDaily()
+});
+document.addEventListener("click",e=>{
+ const b=e.target.closest("[data-dm]");if(!b)return;
+ const action=b.dataset.dm;
+ if(action==="times"){const doc=d();return printDoc(doc.tab==="letter"?doc.letter:doc.cv,doc.title)}
+
+ if(action==="refresh"){readCoverage();return refreshDirect(true)}
+ if(action==="pick"){manualChoice=true;dailyId=dailyRows[b.dataset.row]?.id;return drawDaily()}
+ const j=dailyRows.find(r=>r.id===dailyId)?.j;if(!j||!eligibleTime(j))return drawDaily();
+ const a=recordFor(j)||addApplication(j);
+ if(action==="save")return drawDaily();
+ showStudio({j,a});
+ if(route==="studio"&&d().recordId===a.id){
+  if(!d().cv&&!d().letter)generate();
+  if(d().cv||d().letter)expandPaper(true)
+ }
+});
+async function readCoverage(){
+ try{
+ const packet=await (await fetch(feedURL+"/daily.json",{cache:"no-store",credentials:"omit",referrerPolicy:"no-referrer",signal:AbortSignal.timeout(12000)})).json();
+ if(!packet||typeof packet.body!=="string"||packet.body.length>12000)return;
+ const key=await crypto.subtle.importKey("jwk",feedKey,{name:"ECDSA",namedCurve:"P-256"},false,["verify"]);
+ if(await crypto.subtle.verify({name:"ECDSA",hash:"SHA-256"},key,Uint8Array.from(atob(packet.signature),c=>c.charCodeAt(0)),new TextEncoder().encode(packet.body)))checkInfo=JSON.parse(packet.body);
+ }catch{}drawDaily()
+}
+async function refreshDirect(force=false){
+ if(directBusy)return;
+ const key="fp-direct-v1";
+ try{
+ const saved=JSON.parse(localStorage.getItem(key)||"null");
+ if(saved&&Array.isArray(saved.jobs)){
+ direct=saved.jobs.filter(j=>eligibleTime(j)&&safeURL(j.url));
+ if(!force&&Date.now()-saved.at<6*3600000&&new Date(saved.at).toDateString()===new Date().toDateString()){
+ directStatus=saved.note;drawDaily();return
+ }}
+ }catch{}
+ directBusy=true;directStatus="Checking public boards…";drawDaily();
+ try{
+ const limit=30*3600000;
+const boards={
+ raisin:"Raisin",solarisbank:"Solaris",superchat:"Superchat",caronsale:"CarOnSale",
+ project_a_ventures_management_gmbh:"Project A",projectaservicesgmbhcokg:"Project A Services",
+ tide:"Tide",adyen:"Adyen",freenow:"FREENOW",constellrgmbh:"constellr",secondfoundationgermany:"Second Foundation",
+ alpineeagle:"Alpine Eagle",braineffectjobs:"BRAINEFFECT",apaleo:"Apaleo",marvelfusion:"Marvel Fusion",
+ isaraerospace:"Isar Aerospace",bitgo:"BitGo",financialtechnologypartners:"FT Partners",
+ autoscout24:"AutoScout24",celonis:"Celonis",moia:"MOIA",alaika:"Alaika",wolt:"Wolt",via:"Via"
+};
+const german=/(?:\bgermany\b|\bdeutschland\b|\bberlin\b|frankfurt|münchen|munich|hamburg|köln|cologne|d[uü]sseldorf|stuttgart|potsdam|bonn\b|leipzig|freiburg|han(?:n)?over|bremen|karlsruhe|nuremberg|nürnberg|dresden|mannheim|augsburg|essen\b|dortmund|darmstadt|mainz|wiesbaden|d\W?a\W?ch.{0,8}germany)/i;
+const finance=/(?:financ|finanz|buchhalt|accounting|accountant|accounts (payable|receivable)|bilanz|rechnungs|controll(?:er|ing)|steuer|banking|bank (?:intel|oper)|treasury|liquidity|credit|kredit|valuation|invest(?:ment|ing|or)|equity|fund (?:management|accounting|ops)|portfolio|compliance|forensic|risk|risiko|fraud|payments?|asset management|capital markets|transaction|due diligence|money laundering|audit|controllership|regulatory reporting|deposits?|\b(?:aml|kyc|afc|cdd|fp\s?&\s?a|m&a|tax|cfo|controlling)\b)/i;
+const zone=/(?:T\d\d:\d\d(?::\d\d(?:\.\d+)?)?(?:Z|[+-]\d\d:\d\d))$/i;
+function fresh(value,now=Date.now()){
+ const age=now-Date.parse(value);
+ return typeof value==="string"&&zone.test(value)&&age>=0&&age<=limit;
+}
+function clean(s){
+ const entities={lt:"<",gt:">",amp:"&",nbsp:" ",quot:'"',apos:"'",ndash:"–",rsquo:"’",bull:"•"};
+ const decode=v=>v.replace(/&(lt|gt|amp|nbsp|quot|apos|ndash|rsquo|bull|#\d+|#x[0-9a-f]+);/gi,(_,k)=>{
+  if(k[0]!=="#")return entities[k.toLowerCase()]||" ";
+  const n=k[1]==="x"?parseInt(k.slice(2),16):+k.slice(1);
+  return n>0&&n<=0x10ffff?String.fromCodePoint(n):" ";
+ });
+ return decode(decode(String(s||"").slice(0,120000))).replace(/<\/?(?:br|p|h[1-6]|li|div)\b[^>]*>/gi,"\n").replace(/<[^>]*>/g," ").replace(/[ \t]+/g," ").replace(/ *\n[\s\n]*/g,"\n").trim().slice(0,16000);
+}
+async function requestBoard(board,id=""){
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),5500);
+ try{
+  const path="https://boards-api.greenhouse.io/v1/boards/"+board+"/jobs"+(id?"/"+id:"");
+  const res=await fetch(path,{headers:{Accept:"application/json"},signal:controller.signal,redirect:"error"});
+  if(!res.ok)throw Error("Unavailable");
+  return await res.json();
+ }finally{clearTimeout(timer)}
+}
+async function runPool(list,fn){
+ let at=0;
+ await Promise.all(Array.from({length:Math.min(5,list.length)},async()=>{while(at<list.length)await fn(list[at++])}));
+}
+let lastFeed, pending;
+async function collect(){
+ const work=[],sources=[],failed=[],jobs=[];
+ await runPool(Object.keys(boards),async board=>{
+  try{
+   const data=await requestBoard(board);
+   if(!Array.isArray(data.jobs))throw Error();
+   sources.push(boards[board]);
+   for(const j of data.jobs){
+    if(!/^\d+$/.test(j.id)||!german.test(j.location?.name)||!finance.test(j.title))continue;
+    // The edit time can rule out old posts. It never qualifies a vacancy.
+    if(j.first_published&&!fresh(j.first_published))continue;
+    if(!j.first_published&&Date.parse(j.updated_at)<Date.now()-limit)continue;
+    work.push({j,board});
+   }
+  }catch{failed.push(boards[board])}
+ });
+ work.sort((a,b)=>(Date.parse(b.j.first_published||b.j.updated_at)||0)-(Date.parse(a.j.first_published||a.j.updated_at)||0));
+ let skipped=0,errors=0;
+ await runPool(work,async({j,board})=>{
+  try{
+   const data=await requestBoard(board,j.id);
+   const published=data.first_published||j.first_published;
+   if(!fresh(published)||String(j.id)!==String(data.id)||!german.test(data.location?.name||j.location.name)||!finance.test(data.title||j.title))return;
+   if(data.application_deadline&&Date.parse(data.application_deadline)<=Date.now())return;
+   const url=new URL(data.absolute_url||j.absolute_url);
+   if(url.protocol!=="https:"||url.username||url.password)return;
+   const description=clean(data.content);
+   if(!description)return;
+   jobs.push({id:"gh-"+board+"-"+j.id,postedAt:new Date(published).toISOString(),title:clean(data.title||j.title),company:clean(data.company_name||boards[board]),city:clean(data.location?.name||j.location.name),url:url.href,description,source:"Employer · Greenhouse",proof:"first_published",closeAt:data.application_deadline||""});
+  }catch{errors++}
+ });
+ skipped=0;
+ return {jobs:jobs.filter(j=>fresh(j.postedAt)).sort((a,b)=>Date.parse(b.postedAt)-Date.parse(a.postedAt)),sources:sources.sort(),failed:failed.sort(),skipped,errors,checkedAt:new Date().toISOString()};
+}
+const all=[],failedPages=[];
+async function arbeit(){
+ for(let n=1;n<=12;n++){
+ try{
+ const res=await fetch('https://www.arbeitnow.com/api/job-board-api'+(n>1?'?page='+n:''),{signal:AbortSignal.timeout(12000)});
+ if(!res.ok)throw Error(res.status);
+ const payload=await res.json(),rows=payload.data;
+ if(!rows.length)break;
+ const prior=all.length;
+ for(const j of rows){
+ if(!j.url||all.some(x=>x.url===j.url))continue;
+ const date=new Date(Number(j.created_at)*1000);
+ if(!Number.isFinite(date.getTime())||!fresh(date.toISOString())||!german.test(j.location)||!finance.test(j.title))continue;
+ all.push({title:j.title,company:j.company_name,city:j.location,url:j.url,description:clean(j.description),postedAt:date.toISOString(),types:j.job_types,source:'Arbeitnow'});
+ }
+ if(!payload.links?.next||rows.every(j=>Number(j.created_at)*1000<Date.now()-limit)||n>2&&prior===all.length)break;
+ }catch(e){failedPages.push(n);break}
+ }
+}
+
+ const [data]=await Promise.all([collect(),arbeit()]);
+ const rows=[...data.jobs,...all].filter(j=>safeURL(j.url)).map(j=>{
+ const terms=j.title+" "+(j.types||[]).join(" ");
+ let type=classify(terms);
+ if(type==="Full-time"&&!/full[ -]?time|vollzeit/i.test(terms+" "+j.description.slice(0,500)))type="Unspecified";
+ return {...j,domain:classifyDomain(j.title),id:j.id||"public:"+j.url,type,proof:j.proof||"board"}
+ });
+ direct=Array.from(new Map([...direct.filter(j=>eligibleTime(j)),...rows].map(j=>[j.url,j])).values());
+ directStatus=data.sources.length+" of "+Object.keys(boards).length+" employers · Arbeitnow "+(failedPages.length?"incomplete":"checked")+" · "+new Date().toLocaleString("en-GB")+(data.errors?" · Some details unavailable":"");
+ try{localStorage.setItem(key,JSON.stringify({jobs:direct,note:directStatus,at:data.sources.length&&!failedPages.length?Date.now():0}))}catch{}
+ }catch{directStatus="Public refresh unavailable. Showing cached jobs."}
+ finally{directBusy=false;drawDaily();scheduleExpiry()}
+}
+function contribution(j){
+ const text=j.title+" "+j.description;
+ const ideas=[
+ [/payable|payments|invoice|kreditor/i,"payments","a missing receipt can delay an entire payment run","check each amount against the underlying record and flag unresolved items before approval"],
+ [/cost cent|margin|controlling|budget|fp&a/i,"financial analysis","a variance is only useful when the team can see what drove it","reconcile the source figures, separate price and volume effects where relevant and explain the largest differences in plain language"],
+ [/kyc|aml|compliance|fraud|risk|credit/i,"risk analysis","a sound decision depends on knowing where the evidence is incomplete","check the source documents, record discrepancies and escalate cases that need a second review"],
+ [/audit|prüfung/i,"audit","a reviewer should be able to trace a figure back to its source","organise the supporting records and document how exceptions were resolved"],
+ [/report|account|buchhalt|ifrs/i,"financial reporting","reliable reporting helps colleagues make decisions with confidence","reconcile supporting schedules, investigate differences and explain material changes before close"]
+ ];
+ return ideas.find(([re])=>re.test(text))
 }
 
 enrichDictionary();
