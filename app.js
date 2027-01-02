@@ -48,21 +48,6 @@ const bank=[
 ["Enrolment",["currently enrolled","currently studying","enrolled student","studierst","immatrikuliert","student status"],"Confirm your current enrolment status and eligibility before applying."]
 ];
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 const blankProfile=(i)=>({name:"",label:"Candidate "+i,email:"",phone:"",city:"All Germany",location:"",linkedin:"",target:"",domains:[],types:i===1?["Full-time"]:[...types],skills:"",experience:"",education:"",projects:"",languages:"",certifications:"",authorization:"",availability:"As soon as possible",rawCV:"",notes:"",kycEmail:"",bankSkills:"",kycSkills:"",bankExperience:"",kycExperience:"",otherExperience:"",focus:"Automatic"});
 const blankDraft=()=>({title:"",company:"",city:"",type:"Unspecified",domain:"FP&A & Controlling",url:"",description:"",keywords:"",language:"English",source:"Manual JD",cv:"",letter:"",analysis:null,jobId:"",updated:"",tab:"cv",postedAt:"",proof:"",closeAt:""});
 const fresh=()=>({version:1,active:0,profiles:[blankProfile(1),blankProfile(2)],drafts:[blankDraft(),blankDraft()],applications:[],liveJobs:[],customJobs:[],lastFeed:"",feedStatus:"",learning:[[],[]]});
@@ -504,12 +489,12 @@ function go(r){if(r==="pipeline"&&route!=="pipeline")pipe=pipeDefault();route=r;
 function candidateChange(i){manualChoice=false;dailyId=dailyQuery=dailySource=dailyLang="";dailyAll=false;if(i===state.active||![0,1].includes(i))return;expanded=false;dragFrom=null;clearTimeout(fitTimer);clearTimeout(paperTimer);keepListing(i);showArchive=false;trackerAll=false;trackerFilter="All statuses";pipe=pipeDefault();state.active=i;jobBatch=streams[i].jobs;batchStatus=streams[i].message;save();filter={q:"",city:p().city||"All Germany",type:"All types",domain:"All domains",sort:"Recommended"};modal=null;startInbox(i);render()}
 function stat(label,value,note,icon){return '<div class="card stat"><div class="stat-top"><div class="small" style="font-weight:650">'+esc(label)+'</div><span class="stat-icon">'+ic(icon)+'</span></div><div class="value">'+esc(value)+'</div><div class="small">'+esc(note)+'</div></div>'}
 function jobRow(j){const a=analyze(j,p());return '<div class="job-row"><div class="company-icon">'+esc(initials(j.company))+'</div><div class="job-main"><button class="inline-link job-title" data-act="details" data-id="'+esc(j.id)+'">'+esc(j.title)+'</button><div class="job-meta">'+esc(j.company)+' · '+esc(j.city)+" · "+esc(ageTag(j))+'</div><div class="tags">'+badge(j.type,"blue")+' '+(a.score!==null?badge(a.score+"% keyword match","green"):badge(j.domain))+'</div></div><div class="job-actions">'+btn("Tailor","tailor","sm secondary",'data-id="'+esc(j.id)+'"')+btn(isSaved(j)?"Saved":"Save","save-job","sm",'data-id="'+esc(j.id)+'"',isSaved(j)?"check":"bookmark")+'</div></div>'}
-function recommended(){return pipelineRows().filter(r=>!["Offer","Applied","Interview","Rejected","Withdrawn"].includes(r.stage)).sort((a,b)=>b.rank-a.rank).map(r=>r.j)}
+function recommended(){return pipelineRows().filter(r=>selectedPortal(r.j.url)&&!["Offer","Applied","Interview","Rejected","Withdrawn"].includes(r.stage)).sort((a,b)=>b.rank-a.rank).map(r=>r.j)}
 function dashboard(){let pr=p(),app=activeApplications(),ana=d().description?analyze(d(),pr):null,complete=profileProgress(pr),checks=[[!!(pr.name&&pr.email),"Add candidate contact details","profiles"],[!!evidence(pr).trim(),"Add CV and experience evidence","profiles"],[!!pr.skills,"Document verified skills","profiles"],[!!d().description,"Add a job description","studio"],[!!d().cv,"Create tailored documents","studio"]];return heading("Career command centre","Your finance career, in focus",person(state.active)+" · "+(pr.target||"Discover and prepare for finance opportunities across Germany."),btn("Find opportunities","navigate","primary",'data-page="jobs"',"search"))+
 '<section class="overview-hero"><div><h2>One profile. A better application for every opportunity.</h2><p>Bring your real experience and a job description together. See the important requirements, identify gaps and prepare a CV and cover letter tailored to each opening.</p><div class="button-group">'+btn(complete?"Edit candidate profile":"Set up your profile","navigate","",'data-page="profiles"',"users")+btn("Open tailoring studio","navigate","secondary",'data-page="studio"',"file")+'</div></div><div class="hero-graphic" aria-hidden="true"><svg viewBox="0 0 210 125" fill="none"><rect x="14" y="15" width="116" height="92" rx="8" fill="#255d67" stroke="#5aa398"/><rect x="38" y="5" width="117" height="93" rx="8" fill="#34747b" stroke="#7ab5ac"/><rect x="62" y="15" width="123" height="100" rx="9" fill="#e1f4ee"/><path d="M75 32h53M75 43h93M75 53h65" stroke="#6b9b99" stroke-width="5" stroke-linecap="round"/><rect x="75" y="67" width="12" height="28" rx="2" fill="#aadbd0"/><rect x="94" y="77" width="12" height="18" rx="2" fill="#aadbd0"/><rect x="113" y="62" width="12" height="33" rx="2" fill="#48aa99"/><rect x="132" y="57" width="12" height="38" rx="2" fill="#087e75"/><circle cx="170" cy="93" r="20" fill="#36b5a0" stroke="#e1f4ee" stroke-width="3"/><path d="m161 93 6 6 11-13" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></div></section>'+
 '<div class="stats">'+stat("Profile readiness",complete+"%","Candidate-specific setup","users")+stat("Saved applications",app.length,"In your pipeline","bookmark")+stat("Keyword match",ana?.score===null||!ana?"—":ana.score+"%","Latest job description","target")+stat("Applications sent",app.filter(a=>["Applied","Interview","Offer","Rejected"].includes(a.status)).length,"Manually confirmed","briefcase")+'</div>'+
 '<div class="grid2"><div class="stack">'+section("Recommended openings",recommended().slice(0,4).map(jobRow).join("")+'<div class="line"></div><div class="small">Only openings posted in the past 30 hours qualify.</div>',btn("View all","navigate","sm",'data-page="jobs"'))+'</div><div class="stack">'+section("Application readiness",'<div class="summary-row"><div class="small">Your next steps</div><strong>'+checks.filter(x=>x[0]).length+'/'+checks.length+'</strong></div><div class="progress"><i style="width:'+checks.filter(x=>x[0]).length/checks.length*100+'%"></i></div><div class="checklist gap20">'+checks.map(c=>'<div class="check-row"><div class="check-dot '+(c[0]?"done":"")+'">'+(c[0]?ic("check"):"·")+'</div><div class="txt">'+esc(c[1])+'</div><button class="inline-link" data-act="navigate" data-page="'+c[2]+'">'+(c[0]?"Edit":"Start")+'</button></div>').join("")+'</div>')+section("Explore finance in Germany",'<p class="small" style="margin-bottom:13px">Start with the capabilities employers repeatedly request in the sampled roles.</p>'+tags(["Excel","Reporting","Forecasting","SAP","HGB / IFRS","Data analysis","German"])+ '<div class="gap20">'+btn("Explore skills & trends","navigate","secondary",'data-page="skills"',"chart")+'</div>')+'</div></div>'}
-function queryURL(platform,q,city){q=(q||p().target||"finance").trim();let loc=city&&city!=="All Germany"?city:"Germany",deLoc=city&&city!=="All Germany"?city:"Deutschland",e=encodeURIComponent;switch(platform){case"LinkedIn":return "https://www.linkedin.com/jobs/search/?keywords="+e(q)+"&location="+e(loc)+"&f_TPR=r86400&sortBy=DD";case"Indeed":return "https://de.indeed.com/jobs?q="+e(q)+"&l="+e(deLoc)+"&fromage=1&sort=date";case"Stepstone":return "https://www.stepstone.de/jobs/"+e(q.trim().replace(/\s+/g,"-"))+(city&&city!=="All Germany"?"/in-"+e(city.toLowerCase().replace(/\s+/g,"-")):"")+"?age=1";case"XING":return "https://www.xing.com/jobs/search?keywords="+e(q)+"&location="+e(deLoc);case"Google Jobs":return "https://www.google.com/search?q="+e(q+" jobs "+loc)+"&ibp=htl;jobs";case"Bundesagentur":return "https://www.arbeitsagentur.de/jobsuche/suche?angebotsart=1&was="+e(q)+"&wo="+e(deLoc);case"eFinancialCareers":return "https://www.efinancialcareers.de/search/?q="+e(q)+"&location="+e(loc);case"Arbeitnow":return "https://www.arbeitnow.com/";case"JobTeaser":return "https://www.jobteaser.com/en/job-offers";default:return "https://www.google.com/search?q="+e(q+" careers "+loc)}}
+function queryURL(platform,q,city){q=(q||p().target||"finance").trim();let loc=city&&city!=="All Germany"?city:"Germany",deLoc=city&&city!=="All Germany"?city:"Deutschland",e=encodeURIComponent;switch(platform){case"LinkedIn":return "https://www.linkedin.com/jobs/search/?keywords="+e(q)+"&location="+e(loc)+"&f_TPR=r86400&sortBy=DD";case"Indeed":return "https://de.indeed.com/jobs?q="+e(q)+"&l="+e(deLoc)+"&fromage=1&sort=date";case"Stepstone":return "https://www.stepstone.de/jobs/"+e(q.trim().replace(/\s+/g,"-"))+(city&&city!=="All Germany"?"/in-"+e(city.toLowerCase().replace(/\s+/g,"-")):"")+"?age=1";case"XING":return "https://www.xing.com/jobs/search?keywords="+e(q)+"&location="+e(deLoc);case"Berlin Startup Jobs":return "https://berlinstartupjobs.com/?s="+e(q);default:return "https://www.google.com/search?q="+e(q+" careers "+loc)}}
 function externalLink(label,url,cls="btn sm"){url=safeURL(url);return url?'<a class="'+cls+'" href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+esc(label)+' '+ic("external")+'</a>':""}
 function searchQuery(){let t=filter.type==="All types"?"":({ "Working student":"Werkstudent","Internship":"Praktikum","Full-time":"Vollzeit","Graduate / trainee":"Trainee","Part-time":"Teilzeit"}[filter.type]||filter.type),domain=filter.domain==="All domains"?"":filter.domain.split(" & ")[0];return [filter.q||domain||p().target||"Finance",t].filter(Boolean).join(" ")}
 function filteredJobs(){let q=normal(filter.q);return recommended().filter(j=>(!q||normal([j.title,j.company,j.domain,j.description].join(" ")).includes(q))&&(filter.city==="All Germany"||normal(j.city).includes(normal(filter.city))||(filter.city==="Remote"&&j.remote))&&(filter.type==="All types"||j.type===filter.type)&&(filter.domain==="All domains"||j.domain===filter.domain)).sort((a,b)=>filter.sort==="Company"?a.company.localeCompare(b.company):filter.sort==="Newest"?Date.parse(b.postedAt)-Date.parse(a.postedAt):filter.sort==="Best keyword match"?(analyze(b,p()).score??-1)-(analyze(a,p()).score??-1):0)}
@@ -517,7 +502,7 @@ function jobCard(j){let a=analyze(j,p()),kw=[...a.matched,...a.missing].slice(0,
 function jobs(){let items=filteredJobs();return keywordSearch()+deliveryPanel()+'<div id="batch-results">'+batchPanel()+'</div>'+heading("Opportunity discovery","Find your next finance role","Search Germany-wide by finance domain, contract type and city. Results are tailored to "+person(state.active)+".",btn("Job alerts","navigate","secondary",'data-page="platforms"',"link")+btn("Add job","paste-job","primary","","plus"))+
 '<section class="card filter-card"><div class="filters"><div class="field"><label class="label" for="fq">Job title or keyword</label><input id="fq" data-filter="q" placeholder="e.g. Financial Analyst" value="'+esc(filter.q)+'"></div><div class="field"><label class="label" for="fc">Location</label><select id="fc" data-filter="city">'+opt(cities,filter.city)+'</select></div><div class="field"><label class="label" for="ft">Role type</label><select id="ft" data-filter="type">'+opt(["All types",...types],filter.type)+'</select></div><div class="field"><label class="label" for="fd">Finance domain</label><select id="fd" data-filter="domain">'+opt(["All domains",...domains],filter.domain)+'</select></div></div><div class="search-platforms" id="search-links">'+searchLinks()+'</div><div class="mini" style="margin-top:8px">External boards control their own dates. Only time-stamped openings up to 30 hours old can enter your pipeline.</div></section>'+
 feedSummary()+'<div class="card-head"><div><h2 id="job-count">'+items.length+' opportunities</h2><p>Listed within 30 hours. Check the employer for any changes.</p></div><div class="field" style="min-width:170px"><select aria-label="Sort" data-filter="sort">'+opt(["Recommended","Best keyword match","Newest","Company"],filter.sort)+'</select></div></div><div class="opportunity-grid" id="job-results">'+(items.length?items.map(jobCard).join(""):empty("No matches in this list","Adjust the filters or try a current job-board search.",btn("Clear filters","clear-filters","secondary"),"search"))+'</div>'}
-function searchLinks(){return ["LinkedIn","Indeed","Stepstone","XING","Google Jobs","Bundesagentur","eFinancialCareers"].map(x=>searchAnchor(x,searchQuery(),filter.city,externalLink(x,queryURL(x,searchQuery(),filter.city)))).join("")}
+function searchLinks(){return ["LinkedIn","Indeed","Stepstone","XING","Berlin Startup Jobs"].map(x=>searchAnchor(x,searchQuery(),filter.city,externalLink(x,queryURL(x,searchQuery(),filter.city)))).join("")}
 function updateJobResults(){if(route!=="jobs")return;let items=filteredJobs();$("#job-count").textContent=items.length+" opportunities";$("#job-results").innerHTML=items.length?items.map(jobCard).join(""):empty("No matches in this list","Adjust the filters or try a current job-board search.",btn("Clear filters","clear-filters","secondary"),"search");$("#search-links").innerHTML=searchLinks()}
 function stripHTML(s){let doc=new DOMParser().parseFromString(String(s||""),"text/html");return doc.body.textContent.trim().replace(/\s+/g," ")}
 const cityPattern=/germany|deutschland|berlin|frankfurt|münchen|munich|hamburg|köln|cologne|düsseldorf|duesseldorf|stuttgart|bonn|leipzig|dresden|hannover|hanover|bremen|essen|dortmund|nürnberg|nuremberg|karlsruhe|mannheim|wiesbaden|mainz|freiburg|augsburg|potsdam|regensburg|münster|munster|bielefeld|aachen|offenbach|heilbronn|erlangen|ulm|walldorf|heidelberg|wolfsburg|magdeburg|kiel|kassel|bochum|bavaria|hesse|bayern|sachsen|hessen|westfalen|berlin|bad homburg/i;
@@ -762,7 +747,7 @@ trackHistory()+'<div class="stats">'+stat("Saved & drafting",all.filter(a=>["New
 function trendData(){let roles=pipelineRows().map(r=>r.j),counts={};for(let j of roles){let a=analyze(j,{...blankProfile(1),skills:"none"});for(let k of [...a.matched,...a.missing])counts[k.name]=(counts[k.name]||0)+1}return Object.entries(counts).sort((a,b)=>b[1]-a[1]).slice(0,8).map(([name,n])=>({name,n,total:roles.length,matched:[name,...(bank.find(b=>b[0]===name)?.[1]||[])].some(a=>contains(evidence(p()),a))}))}
 function skills(){const trendSources=pipelineRows().filter(r=>safeURL(r.j.url)).slice(0,10).map(r=>({label:r.j.company+" · "+r.j.title,url:safeURL(r.j.url)}));let dr=d(),a=dr.description?analyze(dr,p()):null,learn=state.learning[state.active],trend=trendData();let gaps=a?.missing||trend.filter(t=>!t.matched).map(x=>({name:x.name,exercise:bank.find(b=>b[0]===x.name)?.[2]||"Research and practice this skill."}));return heading("Career intelligence","Skills & market signals","Understand the skills requested in the opportunity sample and prioritize candidate-specific gaps.",btn("Analyze a job","navigate","primary",'data-page="studio"',"target"))+
 '<div class="grid-even"><div class="stack">'+section("Skills requested in sampled jobs",'<p class="small" style="margin-bottom:18px">Counts are based on '+pipelineRows().length+' openings from the last 30 hours. This sample can be small.</p>'+trend.map(x=>'<div style="margin-bottom:14px"><div class="summary-row" style="margin-bottom:5px"><strong style="font-size:.87rem">'+esc(x.name)+'</strong><span class="small">'+x.n+' / '+x.total+' '+(x.matched?"· evidenced":"")+'</span></div><div class="progress"><i style="width:'+x.n/x.total*100+'%"></i></div></div>').join("")+'<div class="line"></div><h3>Source listings</h3><div class="stack" style="gap:6px;margin-top:8px">'+trendSources.map(s=>'<a class="small" target="_blank" rel="noopener" href="'+esc(s.url)+'">'+esc(s.label)+'</a>').join("")+'</div>')+section("Explore finance domains",'<div class="stack" style="gap:9px">'+domains.map(x=>'<div class="summary-row" style="margin:0"><span class="small">'+esc(x)+'</span><a class="inline-link" target="_blank" rel="noopener" href="https://www.google.com/search?q='+encodeURIComponent(x+" finance careers Germany skills qualifications")+'">Research</a></div>').join("")+'</div>')+'</div><div class="stack">'+section(a?"Skill gaps for "+(dr.title||"active JD"):"Suggested development plan",'<p class="small" style="margin-bottom:12px">'+(a?"These requirements are not found in the candidate’s evidence.":"Recommendations are based on skills in the loaded opportunity sample; add a job description for exact gaps.")+'</p>'+(gaps.length?gaps.map((k,i)=>'<div class="skill-row"><div class="check-dot '+(learn.includes(k.name)?"done":"")+'">'+(learn.includes(k.name)?ic("check"):"·")+'</div><div class="content"><h3>'+esc(k.name)+'</h3><p>'+esc(k.exercise)+'</p><div class="button-group" style="margin-top:7px"><button class="inline-link" data-act="learn" data-value="'+esc(k.name)+'">'+(learn.includes(k.name)?"Mark not complete":"Mark learning complete")+'</button><a class="inline-link" target="_blank" rel="noopener" href="https://www.google.com/search?q='+encodeURIComponent(k.name+" finance Germany training course")+'">Find learning resources</a></div></div></div>').join(""):empty("No recognized gaps","Review the full JD; the keyword dictionary may miss other requirements."))+'<div class="info-box gap20">Completing a learning task does not automatically add the keyword to your CV. Add it only after confirming your new skill and documenting evidence.</div>')+'</div></div>'}
-const platformDefs=[["LinkedIn","in","#0a66c2","Search professional finance vacancies and employer pages; use your existing signed-in account."],["Indeed","i","#2557a7","Search roles across employers and job boards; apply on Indeed or the employer website."],["Stepstone","S","#2543a6","Find Germany-wide roles using finance, controlling and analyst job titles."],["XING","X","#006567","Discover German professional openings and company networks."],["Google Jobs","G","#4285f4","Search across indexed employers and job boards."],["Bundesagentur","A","#b72c31","Official German federal employment agency job search."],["eFinancialCareers","e","#1d445a","Search banking, investment, asset management and financial services roles."],["Arbeitnow","a","#177a70","Search for jobs in Germany."],["JobTeaser","J","#7449b3","Explore internships and graduate roles for students and recent graduates."]];
+const platformDefs=[["LinkedIn","in","#0a66c2","Search professional finance vacancies and employer pages; use your existing signed-in account."],["Indeed","i","#2557a7","Search roles across employers and job boards; apply on Indeed or the employer website."],["Stepstone","S","#2543a6","Find Germany-wide roles using finance, controlling and analyst job titles."],["XING","X","#006567","Discover German professional openings and company networks."],["Berlin Startup Jobs","B","#177a70","Find finance and operations roles at Berlin startups."]];
 
 function modalHTML(){if(modal.kind==="paste-job")return pasteJob();if(modal.kind.startsWith("pipe-"))return pipelineModal();if(modal.kind==="job"){let j=pipelineRows().find(x=>x.j.id===modal.id)?.j||allJobs().find(x=>x.id===modal.id);if(!j)return"";let a=analyze(j,p());return '<div class="modal-back" data-act="close-modal"><div class="modal" role="dialog" aria-modal="true" aria-label="Job details"><div class="modal-head"><div><div class="eyebrow">'+esc(j.company)+'</div><h2 style="font-size:1.55rem">'+esc(j.title)+'</h2><p>'+esc(j.city)+' · '+esc(j.source)+'</p></div><button class="btn icon" data-act="close-modal" aria-label="Close">'+ic("x")+'</button></div><div class="tags">'+badge(j.type,"blue")+badge(j.domain)+(j.deadline?badge("Apply by "+fmtDate(j.deadline),"amber"):"")+(a.score!==null?badge(a.score+"% match","green"):"")+'</div><div class="line"></div>'+eligibilityBox(j,p())+'<h3>Role description</h3><div class="jd-preview">'+esc(j.description)+'</div><p class="mini">Source: '+esc(j.source)+' · '+describeTime(j)+' · Verify that the role is still open.</p><div class="button-group gap20">'+externalLink("View original listing",j.url,"btn")+btn("Tailor for "+person(state.active),"tailor","primary",'data-id="'+esc(j.id)+'"')+btn(isSaved(j)?"Saved":"Save","save-job","secondary",'data-id="'+esc(j.id)+'"')+'</div></div></div>'}
 
@@ -961,7 +946,7 @@ function channels(){
  const q=p().searchPreference||targets[0]||"Finance";
  return keywordSearch()+heading("Job discovery","Job boards & alerts","Use your own signed-in job boards. External results follow each provider’s filters. FinancePath applies its 30-hour rule when a listing enters the pipeline.",btn("Import listing","paste-job","primary","","plus"))+
  historyView()+'<div class="alert-setup">'+section("Search for "+person(state.active),'<div class="formgrid"><label class="field"><span class="label">Job title or keyword</span><input id="channel-query" list="job-terms" value="'+esc(q)+'"><datalist id="job-terms">'+targets.map(t=>'<option value="'+esc(t)+'"></option>').join("")+'</datalist></label><label class="field"><span class="label">Area</span><select id="channel-city">'+opt(cities,p().searchCity||p().city)+'</select></label></div><div class="button-group gap20">'+targets.slice(0,4).map(t=>btn(t,"search-tag","sm",'data-value="'+esc(t)+'"')).join("")+'</div>')+
- '<div class="info-box"><strong>How the sources work</strong><p>Use Scan recent jobs under Find opportunities for public Arbeitnow listings. LinkedIn, Stepstone and Indeed use your browser session. They do not sync account data with FinancePath.</p><p>For a dated listing, copy its text and original URL, then use Import listing. A saved search or email delivery time cannot establish an opening’s age.</p></div></div>'+
+ '<div class="info-box"><strong>How the sources work</strong><p>Daily matches come from LinkedIn, XING, Indeed, StepStone and Berlin Startup Jobs. Open each site to search with your own browser session. They do not sync account data with FinancePath.</p><p>For a dated listing, copy its text and original URL, then use Import listing. A saved search or email delivery time cannot establish an opening’s age.</p></div></div>'+
  '<div class="grid3 gap20" id="channels">'+channelCards()+'</div><div class="gap20">'+section("Additional searches",'<div class="button-group">'+platformDefs.slice(3).map(x=>searchAnchor(x[0],q,p().searchCity||p().city,externalLink(x[0],queryURL(x[0],q,p().searchCity||p().city)))).join("")+'</div>')+'</div>';
 }
 function channelCards(){
@@ -1113,29 +1098,20 @@ function searchTerms(pr){
 function skillLinks(term){
  if(!term)return "";
  const city=p().city||"All Germany",q=[term,p().types?.length===1?p().types[0]:""].filter(Boolean).join(" ");
- return ["LinkedIn","Indeed","Stepstone","XING","Google Jobs","Bundesagentur","eFinancialCareers","Berlin Startup Jobs"].map(board=>{
-  const url=board==="Berlin Startup Jobs"?queryURL("Google Jobs","site:berlinstartupjobs.com "+q,"Berlin"):queryURL(board,q,city);
+ return ["LinkedIn","Indeed","Stepstone","XING","Berlin Startup Jobs"].map(board=>{
+  const url=queryURL(board,q,city);
   return searchAnchor(board,q,city,externalLink(board,url));
  }).join("");
 }
 let jobBatch=[],batchStatus="",scanning=false;
-function publicVacancy(item){
- const link=safeURL(item.url),ms=Number(item.created_at)*1000;
- if(!link||!/^https:\/\/(www\.)?arbeitnow\.com\/jobs\//i.test(link)||!item.title||!item.company_name||!Number.isFinite(ms)||ms<nowMs()-maxAge||ms>nowMs())return null;
- const title=String(item.title),typeText=title+" "+(item.job_types||[]).join(" ");
- const type=classify(typeText);
- const contract=type==="Full-time"&&!/full[ -]?time|vollzeit/i.test(typeText)?"Unspecified":type;
- const raw=String(item.description||"").replace(/<\/?(?:p|li|br|h\d|div)\b[^>]*>/gi,"\n").replace(/<[^>]*>/g," ");
- const area=document.createElement("textarea");area.innerHTML=raw.replace(/</g,"&lt;");
- const description=area.value.replace(/[ \t]+/g," ").replace(/\n\s*\n/g,"\n").trim();
- return {id:"arbeitnow:"+link,url:link,title,company:String(item.company_name),description,city:String(item.location||"Germany"),remote:!!item.remote,type:contract,domain:classifyDomain(title),postedAt:new Date(ms).toISOString(),proof:"board",source:"Arbeitnow"};
-}
+function selectedPortal(url){try{const u=new URL(url);return u.protocol==="https:"&&/(^|\.)(linkedin\.com|xing\.com|indeed\.(de|com)|stepstone\.de|berlinstartupjobs\.com)$/.test(u.hostname)}catch{return false}}
+
 function batchMatches(pr,source=jobBatch){
  const terms=searchTerms(pr).filter(t=>!["german","english","deutsch","englisch","enrolment"].includes(normal(t)));
  const aliases=terms.map(t=>[t,...(bank.find(k=>normal(k[0])===normal(t))?.[1]||[])].map(normal));
  const boundary=s=>" "+normal(s).replace(/[^\p{L}\p{N}+#&]+/gu," ").trim()+" ";
  const checks=aliases.map(list=>list.map(boundary).filter(x=>x.trim()));
- return source.filter(j=>eligibleTime(j)&&(!pr.types?.length||pr.types.length===types.length||pr.types.includes(j.type))).map(j=>{
+ return source.filter(j=>selectedPortal(j.url)&&eligibleTime(j)&&(!pr.types?.length||pr.types.length===types.length||pr.types.includes(j.type))).map(j=>{
   const text=boundary(j.title+" "+j.description),title=boundary(j.title);
   const hits=terms.filter((t,i)=>checks[i].some(word=>text.includes(word)));
   return {j,hits,rank:hits.length+hits.filter(t=>title.includes(boundary(t))).length*4};
@@ -1143,27 +1119,10 @@ function batchMatches(pr,source=jobBatch){
 }
 function batchPanel(){
  const rows=batchMatches(p());
- return section("Recent jobs · "+esc(person(state.active)),'<p class="small">Firebase summaries and additional Arbeitnow results are filtered here by skill and role type. Check the original listing before applying.</p><div class="button-group gap20"><button type="button" class="btn primary" data-scan '+(scanning?"disabled":"")+'>'+(scanning?"Scanning…":"Scan recent jobs")+'</button>'+externalLink("Arbeitnow","https://www.arbeitnow.com/")+'</div><p role="status" class="small">'+esc(batchStatus)+'</p>'+(jobBatch.length?'<p>'+esc(person(state.active))+" · "+rows.length+" matches"+'</p>'+rows.map(({j,hits})=>'<details style="padding:12px 0;border-top:1px solid #dfe7ed"><summary style="cursor:pointer"><b>'+esc(j.title)+'</b> · '+esc(j.company)+' · '+hits.length+' terms</summary><p class="small">'+esc([j.city,j.type,displayTime(j.postedAt)].join(" · "))+'</p>'+tags(hits)+'<div class="button-group gap20"><button type="button" class="btn sm primary" data-open-post="'+jobBatch.indexOf(j)+'">Open in studio</button>'+externalLink("View listing",j.url)+'</div></details>').join(""):""));
+ return section("Recent jobs · "+esc(person(state.active)),'<p class="small">Listings from your five selected portals are filtered here by skill and role type. Check the original listing before applying.</p><div class="button-group gap20"><button type="button" class="btn primary" data-scan '+(scanning?"disabled":"")+'>'+(scanning?"Scanning…":"Refresh matches")+'</button>'+'</div><p role="status" class="small">'+esc(batchStatus)+'</p>'+(jobBatch.length?'<p>'+esc(person(state.active))+" · "+rows.length+" matches"+'</p>'+rows.map(({j,hits})=>'<details style="padding:12px 0;border-top:1px solid #dfe7ed"><summary style="cursor:pointer"><b>'+esc(j.title)+'</b> · '+esc(j.company)+' · '+hits.length+' terms</summary><p class="small">'+esc([j.city,j.type,displayTime(j.postedAt)].join(" · "))+'</p>'+tags(hits)+'<div class="button-group gap20"><button type="button" class="btn sm primary" data-open-post="'+jobBatch.indexOf(j)+'">Open in studio</button>'+externalLink("View listing",j.url)+'</div></details>').join(""):""));
 }
-async function scanJobs(){
- if(scanning)return;
- scanning=true;batchStatus="Checking public listings…";
- const paint=()=>{const el=$("#batch-results");if(el)el.innerHTML=batchPanel()};
- paint();
- const index=state.active,terms=searchTerms(p());
- try{
-  const response=await fetch("https://www.arbeitnow.com/api/job-board-api",{credentials:"omit",referrerPolicy:"no-referrer",signal:AbortSignal.timeout(20000)});
-  if(!response.ok)throw Error();
-  const data=await response.json();
-  if(!Array.isArray(data.data))throw Error();
-  const freshRows=[...new Map(data.data.map(publicVacancy).filter(Boolean).map(j=>[j.url,j])).values()];
-  const matched=batchMatches(state.profiles[index],freshRows).map(row=>row.j);
-  await deliver(index,matched);
-  state.searchLog=state.searchLog||[];
-  state.searchLog.unshift({candidate:index,source:"Arbeitnow",query:terms.join(", ")||"Recent jobs",city:"Germany",url:"https://www.arbeitnow.com/",at:new Date().toISOString()});save();
- }catch{setDelivery(index,"Refresh failed. Existing jobs are still available on this device.")}
- finally{scanning=false;batchStatus=streams[state.active].message;paint()}
-}
+async function scanJobs(){await refreshDirect(true)}
+
 document.addEventListener("click",event=>{
  const button=event.target.closest("[data-scan],[data-open-post]");
  if(!button)return;
@@ -1415,7 +1374,7 @@ async function verifiedJob(id,revision,packet){
  return {...j,id:"feed:"+id,domain:classifyDomain(j.title),source:boardSource(j.url,new URL(j.url).hostname.replace(/^www\./,"")),proof:"board",summary:true};
 }
 function syncVisible(){queueDocuments();
- const i=state.active,items=[...Object.values(cache).map(x=>x.job),...streams[i].jobs].filter(j=>eligibleTime(j));
+ const i=state.active,items=[...Object.values(cache).map(x=>x.job),...streams[i].jobs].filter(j=>selectedPortal(j.url)&&eligibleTime(j));
  jobBatch=[...new Map(items.map(j=>[j.url,j])).values()];batchStatus=streams[i].message;
  if(route==="daily"){drawDaily();scheduleExpiry()} const status=$("#delivery-state");if(status)status.textContent=syncText();
  const el=$("#batch-results");if(el)el.innerHTML=batchPanel();
@@ -1505,7 +1464,7 @@ const bands=["English listed · no German requirement detected","English and Ger
 function dailyMatches(){
  const seen=new Set(),out=[];
  for(const j of [...direct,...jobBatch,...activeApplications()]){
-  if(!eligibleTime(j)||!safeURL(j.url))continue;
+  if(!selectedPortal(j.url)||!eligibleTime(j)||!safeURL(j.url))continue;
   const key=normal([j.title,j.company,j.city].join(" "));
   if(seen.has(j.url)||seen.has(key))continue;
   seen.add(j.url);seen.add(key);
@@ -1531,7 +1490,7 @@ function projectIdea(a){
 function daily(){
  return `<style>
 .dm{color:#192d42;line-height:1.55;font-size:14px}.dm small,.dm p{color:#526780}.dm small{display:block;font-size:13px}.dm .tools{display:flex;flex-wrap:wrap;gap:9px;align-items:center;margin:15px 0}.dm select,.dm input{width:auto;max-width:100%;padding:10px;border:1px solid #d5dfe6;background:white;border-radius:9px;font:inherit}.dm input{flex:1;min-width:150px}.dm-grid{display:grid;grid-template-columns:minmax(0, .9fr) minmax(0,1.25fr);gap:18px;align-items:start}.dm-list{max-height:76vh;overflow:auto}.dm-job,.dm-detail{border:1px solid #d7e1eb;background:white;border-radius:14px;padding:18px;overflow-wrap:anywhere}.dm-job{display:block;text-align:left;width:100%;font:inherit;color:inherit;margin:0 0 9px;cursor:pointer}.dm-job[aria-pressed=true],.dm-job:hover{background:#f0fbf8;border-color:#087a70;box-shadow:inset 4px 0 #087a70}.dm strong{display:block;font-size:16px}.dm h2{line-height:1.3;margin:8px 0}.dm b{color:#07675f}.dm-job b{float:right;padding-left:9px;font-size:17px}.dm summary{cursor:pointer;color:#09695e;font-weight:600}.dm details{border-top:1px solid #e1e9ed;padding:12px 0}.dm-chip{display:inline-block;background:#def6eb;color:#12654f;border-radius:7px;padding:4px 9px;margin:3px 4px 5px 0}.dm-gap{background:#fff1d8;color:#814707}.dm h4{margin:12px 0 4px}.dm-detail{padding:22px}.dm .dm-cov{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin:10px 0}@media(max-width:850px){.dm-grid{grid-template-columns:1fr}.dm-list{max-height:38vh}.dm-detail{padding:15px}}
- </style>`+heading("Last 30 hours","Daily matches","English first, then bilingual roles and German within your recorded level.",'<button class="btn secondary" data-dm="refresh">Refresh public boards</button>')+
+ </style>`+heading("Last 30 hours","Daily matches","English first, then bilingual roles and German within your recorded level.",'<button class="btn secondary" data-dm="refresh">Refresh matches</button>')+
  '<section class="dm">'+vaultPanel()+'<div id="dm-status"></div><div class="tools"><input type="search" aria-label="Search daily jobs" placeholder="Role, company, city or skill" id="dm-q" value="'+esc(dailyQuery)+'"><select id="dm-source" aria-label="Portal"></select><select id="dm-lang" aria-label="Language"><option value="">All languages</option>'+bands.map((l,i)=>'<option value="'+i+'" '+(String(i)===dailyLang?'selected':'')+'>'+l+'</option>').join("")+'</select><label><input style="min-width:0" id="dm-all" type="checkbox" '+(dailyAll?'checked':'')+'> Include other job types</label></div><div id="dm-results"></div></section>'+ (queueMicrotask(drawDaily),"")
 }
 function drawDaily(){
@@ -1540,7 +1499,7 @@ function drawDaily(){
  if(!sources.includes(dailySource))dailySource="";
  $("#dm-source").innerHTML='<option value="">All portals</option>'+sources.map(s=>'<option '+(dailySource===s?'selected':'')+'>'+esc(s)+'</option>').join("");
  const status=$("#dm-status"),open=status.querySelector("details")?.open;
- status.innerHTML='<small>'+esc(feedStatus)+' · '+esc(directStatus)+'</small><details '+(open?'open':'')+'><summary>Portal coverage · '+(checkInfo?'Last shared search '+esc(new Date(checkInfo.checkedAt).toLocaleString("en-GB",{timeZone:"Europe/Berlin"}))+' Berlin time':'No verified search report yet')+'</summary><div class="dm-cov">'+(checkInfo?.portals||[]).map(([name,s])=>'<div><b>'+esc(name)+'</b><small>'+esc(s)+'</small></div>').join("")+'</div>Browser refresh checks public employer boards and Arbeitnow. Other portals depend on the scheduled search and access. Relative dates are conservative estimates.</details>';
+ status.innerHTML='<small>'+esc(feedStatus)+' · '+esc(directStatus)+'</small><details '+(open?'open':'')+'><summary>Portal coverage · '+(checkInfo?'Last shared search '+esc(new Date(checkInfo.checkedAt).toLocaleString("en-GB",{timeZone:"Europe/Berlin"}))+' Berlin time':'No verified search report yet')+'</summary><div class="dm-cov">'+(checkInfo?.portals||[]).filter(([n])=>platformDefs.some(([p])=>p.toLowerCase()===n.toLowerCase())).map(([name,s])=>'<div><b>'+esc(name)+'</b><small>'+esc(s)+'</small></div>').join("")+'</div>Refresh checks the shared feed. Portal searches run daily at 08:00 Berlin time. Relative dates are conservative estimates.</details>';
  dailyRows=all.filter(r=>(dailyAll||!r.outside)&&(!dailySource||r.source===dailySource)&&(!dailyLang||String(r.lang)===dailyLang)&&normal([r.j.title,r.j.company,r.j.description,r.j.city].join(" ")).includes(normal(dailyQuery)));
  const chosen=(manualChoice&&dailyRows.find(r=>r.id===dailyId))||dailyRows[0],scroll=results.querySelector(".dm-list")?.scrollTop||0;
  const count='<p><b>'+dailyRows.length+' of '+all.length+' jobs</b> · '+esc(person(state.active))+' · '+esc(dailyAll||p().types?.length===types.length?'All job types':p().types?.join(", ")||"All job types")+'</p>';
@@ -1588,123 +1547,21 @@ async function readCoverage(){
 }
 async function refreshDirect(force=false){
  if(directBusy)return;
- const key="fp-direct-v1";
+ directBusy=true;
  try{
- const saved=JSON.parse(localStorage.getItem(key)||"null");
- if(saved&&Array.isArray(saved.jobs)){
- direct=saved.jobs.filter(j=>eligibleTime(j)&&safeURL(j.url));
- if(!force&&Date.now()-saved.at<6*3600000&&new Date(saved.at).toDateString()===new Date().toDateString()){
- directStatus=saved.note;queueDocuments();drawDaily();return
- }}
- }catch{}
- directBusy=true;directStatus="Checking public boards…";drawDaily();
- try{
- const limit=30*3600000;
-const boards={
- raisin:"Raisin",solarisbank:"Solaris",superchat:"Superchat",caronsale:"CarOnSale",
- project_a_ventures_management_gmbh:"Project A",projectaservicesgmbhcokg:"Project A Services",
- tide:"Tide",adyen:"Adyen",freenow:"FREENOW",constellrgmbh:"constellr",secondfoundationgermany:"Second Foundation",
- alpineeagle:"Alpine Eagle",braineffectjobs:"BRAINEFFECT",apaleo:"Apaleo",marvelfusion:"Marvel Fusion",
- isaraerospace:"Isar Aerospace",bitgo:"BitGo",financialtechnologypartners:"FT Partners",
- autoscout24:"AutoScout24",celonis:"Celonis",moia:"MOIA",alaika:"Alaika",wolt:"Wolt",via:"Via"
-};
-const german=/(?:\bgermany\b|\bdeutschland\b|\bberlin\b|frankfurt|münchen|munich|hamburg|köln|cologne|d[uü]sseldorf|stuttgart|potsdam|bonn\b|leipzig|freiburg|han(?:n)?over|bremen|karlsruhe|nuremberg|nürnberg|dresden|mannheim|augsburg|essen\b|dortmund|darmstadt|mainz|wiesbaden|d\W?a\W?ch.{0,8}germany)/i;
-const finance=/(?:financ|finanz|buchhalt|accounting|accountant|accounts (payable|receivable)|bilanz|rechnungs|controll(?:er|ing)|steuer|banking|bank (?:intel|oper)|treasury|liquidity|credit|kredit|valuation|invest(?:ment|ing|or)|equity|fund (?:management|accounting|ops)|portfolio|compliance|forensic|risk|risiko|fraud|payments?|asset management|capital markets|transaction|due diligence|money laundering|audit|controllership|regulatory reporting|deposits?|\b(?:aml|kyc|afc|cdd|fp\s?&\s?a|m&a|tax|cfo|controlling)\b)/i;
-const zone=/(?:T\d\d:\d\d(?::\d\d(?:\.\d+)?)?(?:Z|[+-]\d\d:\d\d))$/i;
-function fresh(value,now=Date.now()){
- const age=now-Date.parse(value);
- return typeof value==="string"&&zone.test(value)&&age>=0&&age<=limit;
-}
-function clean(s){
- const entities={lt:"<",gt:">",amp:"&",nbsp:" ",quot:'"',apos:"'",ndash:"–",rsquo:"’",bull:"•"};
- const decode=v=>v.replace(/&(lt|gt|amp|nbsp|quot|apos|ndash|rsquo|bull|#\d+|#x[0-9a-f]+);/gi,(_,k)=>{
-  if(k[0]!=="#")return entities[k.toLowerCase()]||" ";
-  const n=k[1]==="x"?parseInt(k.slice(2),16):+k.slice(1);
-  return n>0&&n<=0x10ffff?String.fromCodePoint(n):" ";
- });
- return decode(decode(String(s||"").slice(0,120000))).replace(/<\/?(?:br|p|h[1-6]|li|div)\b[^>]*>/gi,"\n").replace(/<[^>]*>/g," ").replace(/[ \t]+/g," ").replace(/ *\n[\s\n]*/g,"\n").trim().slice(0,16000);
-}
-async function requestBoard(board,id=""){
- const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),5500);
- try{
-  const path="https://boards-api.greenhouse.io/v1/boards/"+board+"/jobs"+(id?"/"+id:"");
-  const res=await fetch(path,{headers:{Accept:"application/json"},signal:controller.signal,redirect:"error"});
-  if(!res.ok)throw Error("Unavailable");
-  return await res.json();
- }finally{clearTimeout(timer)}
-}
-async function runPool(list,fn){
- let at=0;
- await Promise.all(Array.from({length:Math.min(5,list.length)},async()=>{while(at<list.length)await fn(list[at++])}));
-}
-let lastFeed, pending;
-async function collect(){
- const work=[],sources=[],failed=[],jobs=[];
- await runPool(Object.keys(boards),async board=>{
-  try{
-   const data=await requestBoard(board);
-   if(!Array.isArray(data.jobs))throw Error();
-   sources.push(boards[board]);
-   for(const j of data.jobs){
-    if(!/^\d+$/.test(j.id)||!german.test(j.location?.name)||!finance.test(j.title))continue;
-    // The edit time can rule out old posts. It never qualifies a vacancy.
-    if(j.first_published&&!fresh(j.first_published))continue;
-    if(!j.first_published&&Date.parse(j.updated_at)<Date.now()-limit)continue;
-    work.push({j,board});
-   }
-  }catch{failed.push(boards[board])}
- });
- work.sort((a,b)=>(Date.parse(b.j.first_published||b.j.updated_at)||0)-(Date.parse(a.j.first_published||a.j.updated_at)||0));
- let skipped=0,errors=0;
- await runPool(work,async({j,board})=>{
-  try{
-   const data=await requestBoard(board,j.id);
-   const published=data.first_published||j.first_published;
-   if(!fresh(published)||String(j.id)!==String(data.id)||!german.test(data.location?.name||j.location.name)||!finance.test(data.title||j.title))return;
-   if(data.application_deadline&&Date.parse(data.application_deadline)<=Date.now())return;
-   const url=new URL(data.absolute_url||j.absolute_url);
-   if(url.protocol!=="https:"||url.username||url.password)return;
-   const description=clean(data.content);
-   if(!description)return;
-   jobs.push({id:"gh-"+board+"-"+j.id,postedAt:new Date(published).toISOString(),title:clean(data.title||j.title),company:clean(data.company_name||boards[board]),city:clean(data.location?.name||j.location.name),url:url.href,description,source:"Employer · Greenhouse",proof:"first_published",closeAt:data.application_deadline||""});
-  }catch{errors++}
- });
- skipped=0;
- return {jobs:jobs.filter(j=>fresh(j.postedAt)).sort((a,b)=>Date.parse(b.postedAt)-Date.parse(a.postedAt)),sources:sources.sort(),failed:failed.sort(),skipped,errors,checkedAt:new Date().toISOString()};
-}
-const all=[],failedPages=[];
-async function arbeit(){
- for(let n=1;n<=12;n++){
- try{
- const res=await fetch('https://www.arbeitnow.com/api/job-board-api'+(n>1?'?page='+n:''),{signal:AbortSignal.timeout(12000)});
- if(!res.ok)throw Error(res.status);
- const payload=await res.json(),rows=payload.data;
- if(!rows.length)break;
- const prior=all.length;
- for(const j of rows){
- if(!j.url||all.some(x=>x.url===j.url))continue;
- const date=new Date(Number(j.created_at)*1000);
- if(!Number.isFinite(date.getTime())||!fresh(date.toISOString())||!german.test(j.location)||!finance.test(j.title))continue;
- all.push({title:j.title,company:j.company_name,city:j.location,url:j.url,description:clean(j.description),postedAt:date.toISOString(),types:j.job_types,source:'Arbeitnow'});
- }
- if(!payload.links?.next||rows.every(j=>Number(j.created_at)*1000<Date.now()-limit)||n>2&&prior===all.length)break;
- }catch(e){failedPages.push(n);break}
- }
+  if(force){
+   directStatus="Checking shared feed…";drawDaily();
+   const response=await fetch(feedURL+"/index.json",{cache:"no-store",credentials:"omit",signal:AbortSignal.timeout(12000)});
+   if(!response.ok)throw Error();
+   const snapshot=await response.json()||{};
+   feedTask=feedTask.catch(()=>{}).then(()=>reconcile(snapshot));
+   await feedTask;
+  }
+  directStatus="Five selected portals";
+ }catch{directStatus="Refresh failed. Showing saved matches."}
+ finally{directBusy=false;if(force)syncVisible();drawDaily()}
 }
 
- const [data]=await Promise.all([collect(),arbeit()]);
- const rows=[...data.jobs,...all].filter(j=>safeURL(j.url)).map(j=>{
- const terms=j.title+" "+(j.types||[]).join(" ");
- let type=classify(terms);
- if(type==="Full-time"&&!/full[ -]?time|vollzeit/i.test(terms+" "+j.description.slice(0,500)))type="Unspecified";
- return {...j,domain:classifyDomain(j.title),id:j.id||"public:"+j.url,type,proof:j.proof||"board"}
- });
- direct=Array.from(new Map([...direct.filter(j=>eligibleTime(j)),...rows].map(j=>[j.url,j])).values());
- directStatus=data.sources.length+" of "+Object.keys(boards).length+" employers · Arbeitnow "+(failedPages.length?"incomplete":"checked")+" · "+new Date().toLocaleString("en-GB")+(data.errors?" · Some details unavailable":"");
- try{localStorage.setItem(key,JSON.stringify({jobs:direct,note:directStatus,at:data.sources.length&&!failedPages.length?Date.now():0}))}catch{}
- }catch{directStatus="Public refresh unavailable. Showing cached jobs."}
- finally{directBusy=false;queueDocuments();drawDaily();scheduleExpiry()}
-}
 function contribution(j){
  const text=j.title+" "+j.description;
  const ideas=[
@@ -1938,7 +1795,7 @@ function prepareJobs(){
   if(!pr.name.trim()||!(pr.experience.trim()||pr.rawCV.trim()))continue;
   const seen=new Set();
   for(const j of [...direct,...Object.values(cache).map(x=>x.job),...streams[i].jobs]){
-   if(!eligibleTime(j)||!safeURL(j.url)||!j.description||!j.company||!j.title)continue;
+   if(!selectedPortal(j.url)||!eligibleTime(j)||!safeURL(j.url)||!j.description||!j.company||!j.title)continue;
    if(pr.types.length&&pr.types.length<types.length&&!pr.types.includes(j.type))continue;
    const key=normal([j.title,j.company,j.city].join(" "));
    if(seen.has(key))continue;seen.add(key);
