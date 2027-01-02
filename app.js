@@ -629,7 +629,83 @@ function taskForLetter(j){
  ];
  return choices.find(c=>c[0].test(j.title))||choices.find(c=>c[0].test(j.description))||[null,...roleBrief(j).slice(1,2),roleBrief(j)[3],roleBrief(j)[4],"your priorities for this position"]
 }
+function germanTarget(j){
+ const text=String(j.description||"");
+ if(/no german required|german (?:is )?(?:optional|not required)|deutsch nicht erforderlich/i.test(text))return "";
+ const level=findLevel(text,"German")||text.match(/\b(A2|B1|B2)\s+(?:in\s+)?(?:German|Deutsch)/i)?.[1]?.toUpperCase();
+ return ["A2","B1","B2"].includes(level)?level:""
+}
+function cvLanguage(j){return j.language==="German"||germanTarget(j)&&!j.cvEnglish?"German":"English"}
+function professionalCV(j,pr,a,base){
+ const de=cvLanguage(j)==="German",easy=de&&germanTarget(j)==="A2";
+ if(!pr.experience?.trim())return base;
+ const [,focus]=taskForLetter(j);
+ const tokens=new Set(normal(j.title+" "+j.description).split(/\s+/).filter(w=>w.length>=4));
+ const rank=s=>(focus.test(s)?10:0)+normal(s).split(/\s+/).filter(w=>tokens.has(w)).length*2+
+ (a.matched||[]).filter(k=>k.aliases?.some(z=>contains(s,z))).length;
+ const {facts}=selectedExperience(pr,rank);
+ if(!facts.length)return base;
+ const rules=[
+ [/capitaliz.*independent usability/i,"Anlagenbuchhaltung","Prüfe Kosten und Nutzung, um zu entscheiden, ob ein Kauf als Anlage gebucht wird.","Ich prüfe den Preis und die Nutzung einer Anlage.","asset recognition"],
+ [/DEIF.*SAP/i,"SAP","Lege Projekte in SAP an und buche die passenden Beträge auf Anlagen um.","Ich lege Projekte in SAP an und buche Beträge um.","SAP asset postings"],
+ [/invoice.*SAP/i,"Rechnungsprüfung","Vergleiche Rechnungen mit SAP und prüfe die Angaben zu den einzelnen Positionen.","Ich prüfe Rechnungen und vergleiche sie mit SAP.","invoice verification"],
+ [/excel trackers/i,"Excel","Dokumentiere bearbeitete Vorgänge in Excel.","Ich führe Listen in Excel.","Excel tracking"],
+ [/payment mismatch/i,"Zahlungsabgleich","Untersuchte Abweichungen bei Zahlungen und stimmte Kundenkonten ab.","Ich prüfte Zahlungen und verglich die Beträge mit den Kundenkonten.","payment reconciliation"],
+ [/invoice.*VAT/i,"Belegprüfung","Prüfte Rechnungen, Belege und Umsatzsteuerschlüssel.","Ich prüfte Rechnungen und Steuerangaben.","invoice and VAT checks"],
+ [/kyc.*aml|aml.*kyc/i,"Geldwäscheprävention","Prüfte Kundendaten und achtete auf die Vorgaben zur Geldwäscheprävention.","Ich prüfte Kundendaten nach festen Regeln.","KYC and AML checks"],
+ [/onboarding.*KYC|KYC.*onboarding/i,"Kundenaufnahme","Prüfte Kundendaten und Unterlagen bei der Aufnahme neuer Kunden.","Ich prüfte die Unterlagen neuer Kunden.","client onboarding"],
+ [/identit.*verif/i,"Identitätsprüfung","Prüfte die Identität neuer Kunden.","Ich prüfte die Identität neuer Kunden.","identity verification"],
+ [/liquidity.*portfolio/i,"Finanzanalyse","Analysierte Abschlüsse, Liquidität und Portfolios für die Kundenberatung.","Ich prüfte Finanzdaten und die Liquidität von Kunden.","financial statement and liquidity analysis"],
+ [/Power BI.*dashboard/i,"Power BI","Erstellte Berichte in Power BI für Kunden und die Geschäftsleitung.","Ich erstellte Berichte mit Power BI.","Power BI reporting"],
+ [/reconcil.*records|reconciliation.*verif/i,"Kontenabstimmung","Verglich Finanzdaten und prüfte Abweichungen zwischen den Unterlagen.","Ich verglich Finanzdaten und suchte nach Fehlern.","account reconciliation"],
+ [/templates.*excel|excel templates/i,"Excel","Erstellte einheitliche Excel Vorlagen für regelmäßige Berichte.","Ich erstellte Vorlagen in Excel.","Excel reporting"],
+ [/consolidat.*financial/i,"Berichtswesen","Führte Daten aus mehreren Konten für fristgerechte Berichte zusammen.","Ich erstellte Berichte mit Daten aus mehreren Konten.","financial reporting"],
+ [/financial planning/i,"Finanzplanung","Unterstützte Kunden bei der Finanzplanung und bei Anlageentscheidungen.","Ich half Kunden bei der Finanzplanung.","financial planning"],
+ [/prepared excel reports/i,"Finanzberichte","Erstellte Berichte und Auswertungen in Excel.","Ich erstellte Berichte in Excel.","Excel analysis"],
+ [/maintained accurate financial/i,"Dokumentation","Pflegte Finanzdaten und die zugehörigen Unterlagen.","Ich pflegte Daten und Unterlagen.","financial records"]
+ ];
+ const rule=f=>rules.find(r=>r[0].test(f.value)&&!/(?:no experience|did not|learning to|seeking to)/i.test(f.value));
+ const skills=[...new Set(facts.map(rule).filter(Boolean).map(r=>r[de?1:4]))];
+ const tools=[...new Set((pr.skills||"").split(/[,;\n]/).map(s=>s.trim()).filter(s=>/excel|power bi|sap|python|oracle|sql|ifrs|gaap|pivot|vlookup/i.test(s)).sort((a,b)=>rank(b)-rank(a)))].slice(0,6);
+ const cv=[pr.name,[pr.location,pr.phone,pr.email].filter(Boolean).join("   ·   "),(de?"Zielposition: ":"Target role: ")+j.title];
+ const section=(title,value)=>{if(value?.trim())cv.push(title+"\n"+value.trim())};
+ const org=f=>(f.group.head[0]?.split("|")[1]||f.group.head[1]||"").split(/[,|]/)[0].replace(/\s*\(.*?\)/g,"").trim();
+ const key=facts.find(f=>rule(f)&&org(f)&&!/[0-9]/.test(org(f)));
+ const area=skills.slice(0,3).join(" · ");
+ const second=key&&facts.find(f=>f.group!==key?.group&&rule(f)&&org(f)&&!/[0-9]/.test(org(f))&&rule(f)!==rule(key));
+ const summary=key?(de?"Erfahrung bei "+org(key)+" im Bereich "+rule(key)[1]+".":"Experience in "+rule(key)[4]+" at "+org(key)+"."):"";
+ const detail=second?(de?"Weitere Erfahrung: "+rule(second)[1]+" bei "+org(second)+".":"Additional experience in "+rule(second)[4]+" at "+org(second)+"."):"";
+ const ready=pr.availability&&pr.availability!=="As soon as possible"?pr.availability.replace(/January/i,de?"Januar":"January"):(de?"ab sofort":"as soon as possible");
+ section(de?"KURZPROFIL":"PROFESSIONAL PROFILE",[summary,detail,(de?"Verfügbar: ":"Available: ")+ready].filter(Boolean).join(" "));
+ section(de?"FACHKENNTNISSE":"CORE EXPERTISE",[area,tools.join(" · ").replace(/basic SQL/i,de?"SQL Grundkenntnisse":"Basic SQL").replace(/advanced Microsoft Excel/i,de?"Excel für Fortgeschrittene":"Advanced Excel")].filter(Boolean).join("\n"));
+ const groups=[...new Set(facts.map(f=>f.group))].sort((a,b)=>pr.experience.indexOf(a.head[0])-pr.experience.indexOf(b.head[0]));
+ const blocks=groups.map(g=>{
+  const head=g.head.join(" | ").split(/\s+\|\s+/);
+  const items=g.items.filter(f=>!de||rule(f)).slice(0,3);
+  if(!items.length)return "";
+  const lines=items.map(f=>"• "+(de?rule(f)[easy?3:2]:f.value));
+  return [head[0],head.slice(1).join(" · "),...new Set(lines)].filter(Boolean).join("\n")
+ }).filter(Boolean);
+ if(!blocks.length)return base;
+ section(de?"BERUFSERFAHRUNG":"PROFESSIONAL EXPERIENCE",blocks.join("\n\n"));
+ section(de?"AUSBILDUNG":"EDUCATION",pr.education?.split("\n").filter(l=>!de||!/^\s*[•*]/.test(l)).join("\n"));
+ if(!de)section("PROJECTS",pr.projects);
+ section(de?"ZERTIFIKATE":"CERTIFICATIONS",pr.certifications?.split("\n").join(" · "));
+ const langs=de?pr.languages?.replace(/German/gi,"Deutsch").replace(/English/gi,"Englisch").replace(/native/gi,"Muttersprache").replace(/professional/gi,"beruflich").replace(/fluent/gi,"fließend").replace(/daily working language at [^)]+/gi,"im Berufsalltag").replace(/certified/gi,"Zertifikat"):pr.languages;
+ section(de?"SPRACHEN":"LANGUAGES",langs);
+ function localise(line){
+ if(!de||line.includes("@"))return line;
+ const dates={"January":"Januar","February":"Februar","March":"März","May":"Mai","June":"Juni","July":"Juli","October":"Oktober","December":"Dezember","expected":"voraussichtlich","Graduated":"Abschluss","Germany":"Deutschland","India":"Indien","Gujarat":"Gujarat","hybrid":"hybrid","remote":"mobil"};
+ return line.replace(/\b(January|February|March|May|June|July|October|December|expected|Graduated|Germany|India|remote)\b/g,x=>dates[x]).replace(/(\d{4}) to /g,"$1 bis ").replace(/(\d{4}) and /g,"$1 und ").replace("and international clients","und internationale Kunden").replace(/including September to November/,"September bis November").replace("Level I studies","Level I Studium")
+}
+return cv.filter(Boolean).map(x=>x.split("\n").map(line=>(line.startsWith("• ")?"• ":"")+cleanDraft(localise(line))).join("\n")).join("\n\n")
+}
 function writeDrafts(j,pr,a){
+ const prior=letterDrafts(j,pr,a);
+ return {...prior,cv:professionalCV(j,pr,a,prior.cv)}
+}
+
+function letterDrafts(j,pr,a){
  const result=previousDrafts(j,pr,a);
  if(j.language==="German"||!pr.experience?.trim())return result;
  const [,re,hook,action,question]=taskForLetter(j);
@@ -669,6 +745,25 @@ function writeDrafts(j,pr,a){
  result.letter=cleanDraft([[pr.name,contact].filter(Boolean).join("\n"),date,company,"Application for "+target,"Dear "+manager+",",opening,body,work,start+" I would welcome a conversation about "+question+".","Kind regards,\n"+pr.name].join("\n\n"));
  return result
 }
+document.addEventListener("click",e=>{
+ if(!e.target.closest("[data-cv-preview]"))return;
+ const j=d(),i=state.active,prior=j.cv;
+ const box=document.createElement("dialog");
+ box.style.cssText="width:min(760px,94vw);max-height:88vh;overflow:auto;border:1px solid #ccd8df;border-radius:16px;padding:24px;color:#192637";
+ box.innerHTML='<h2>Review tailored CV</h2><p></p><button class="btn secondary" type="button"></button><div style="white-space:pre-wrap;font:16px/1.45 Times New Roman,serif;margin:20px 0"></div><button class="btn" type="button">Keep current CV</button> <button class="btn primary" type="button">Use this CV</button>';
+ const [toggle,cancel,apply]=box.querySelectorAll("button");
+ let de=cvLanguage(j)==="German",text;
+ function preview(){
+ const copy={...j,language:de?"German":"English",cvEnglish:!de};
+ text=writeDrafts(copy,focusProfile(p(),copy),analyze(copy,p())).cv;
+ box.querySelector("p").textContent=person(i)+" · "+j.company+" · "+(de?"Deutsch":"English")+" · "+(germanTarget(j)?"Job requires German "+germanTarget(j)+" · ":"")+"Profile German "+(findLevel(p().languages,"German")||"unconfirmed");
+ toggle.textContent=de?"Preview English":"Vorschau auf Deutsch";
+ box.querySelector("div").textContent=text;
+ }
+ toggle.onclick=()=>{de=!de;preview()};cancel.onclick=()=>box.close();box.onclose=()=>box.remove();
+ apply.onclick=()=>{box.close();if(i!==state.active||j!==d()||prior!==j.cv)return toast("Preview again after changing profiles.");j.tab="cv";updateText("cv",text);render();expandPaper(true)};
+ preview();document.body.append(box);box.showModal()
+});
 function previewLetter(){
  const j=d(),i=state.active,prior=j.letter;
  if(!j.title?.trim()||!j.company?.trim()||!j.description?.trim()||!p().name||!evidence(p()).trim())return toast("Add the employer, job description and candidate experience first.");
@@ -768,7 +863,7 @@ function upgradeDocuments(){
   if(a.cv!==old.cv||a.letter!==old.letter)continue;
   const dr=state.drafts[a.candidate];
   if(dr.recordId===a.id&&((dr.cv&&dr.cv!==a.cv)||(dr.letter&&dr.letter!==a.letter)))continue;
-  const next=writeDrafts(a,profile,fit);
+  const next=letterDrafts(a,profile,fit);
   if(next.cv===a.cv&&next.letter===a.letter)continue;
   Object.assign(a,next,{documentVersion:2,updated:new Date().toISOString()});
   if(dr.recordId===a.id)Object.assign(dr,next);
@@ -1184,7 +1279,7 @@ let jobBatch=[],batchStatus="",scanning=false;
 function sizeVerified(j,now=Date.now()){
  try{
   const link=new URL(j.sizeSource),age=now-Date.parse(j.sizeChecked);
-  return Number.isSafeInteger(j.employeeMin)&&j.employeeMin>50&&age>=0&&age<=90*86400000&&
+  return Number.isSafeInteger(j.employeeMin)&&j.employeeMin>25&&age>=0&&age<=90*86400000&&
    link.protocol==="https:"&&!link.username&&!link.password&&!link.search&&!link.hash&&link.hostname.includes(".");
  }catch{return false}
 }
@@ -1275,15 +1370,16 @@ function layoutPDF(text,theme,shrink){
  const rows=text.normalize("NFC").replace(/\r\n?/g,"\n").replace(/\t/g,"    ").split("\n");
  for(const [index,row] of rows.entries()){
   if(!row.trim()){y-=theme.space;continue}
-  const section=row.length<55&&/\p{Lu}/u.test(row)&&row===row.toUpperCase();
-  const role=rows.slice(index+1,index+5).some(l=>l.startsWith("• "))&&(!rows[index-1]?.trim()||rows[index-1]==="PROFESSIONAL EXPERIENCE")&&!row.startsWith("• ")&&!section&&row.length<100;
+  const section=index>0&&row.length<55&&/\p{Lu}/u.test(row)&&row===row.toUpperCase();
+  const role=rows.slice(index+1,index+5).some(l=>l.startsWith("• "))&&(!rows[index-1]?.trim()||["PROFESSIONAL EXPERIENCE","BERUFSERFAHRUNG"].includes(rows[index-1]))&&!row.startsWith("• ")&&!section&&row.length<100;
   const heading=section||role||/^(Application for |Bewerbung als |Target role:|Zielposition:)/.test(row);
-  if(section&&index>0)y-=2;
+  if(section&&index>0)y-=4;
   const bold=heading||index===0,size=(index===0?theme.title:heading?theme.head:theme.body)-shrink;
   if(heading&&y<(section?134:115)||/^Kind regards|^Mit freundlichen/.test(row)&&y<92)page();
   let line=[],width=0;
   const emit=()=>{
    if(y<55)page();
+   if(section&&index>0&&line.length&&width>0)pages[pages.length-1]+="0.74 0.79 0.82 RG 0.55 w 54 "+(y+12)+" m 541 "+(y+12)+" l S\n";
    const hex=line.map(n=>n.toString(16).padStart(2,"0")).join("");
    pages[pages.length-1]+=(bold?theme.ink:"0.1 0.13 0.18")+" rg BT /F"+(bold?2:1)+" "+size+" Tf 1 0 0 1 54 "+y+" Tm <"+hex+"> Tj ET\n";
    y-=size+theme.gap+(rows.some(l=>l.startsWith("Dear "))?2:0);line=[];width=0;
@@ -1338,7 +1434,7 @@ function fitPages(text,style={}){
 }
 function parts(text){return text.split(/\n[ \t]*\n+/)}
 function editorTop(j){
- return '<div class="paper-top"><div><div class="small" role="status" data-vault-note>'+esc(vaultMessage)+'</div><button type="button" class="btn sm secondary" data-vault="sync">Save to Firebase</button></div><div><b style="color:#0d766d">'+esc(person(state.active))+'</b><div class="small">'+esc(j.title)+' · '+esc(j.company)+'</div></div><div class="button-group"><button type="button" class="btn sm primary" data-new-letter>Preview new cover letter</button><button class="btn sm secondary" type="button" data-dm="times">Print in Times New Roman</button><button class="btn sm secondary" type="button" data-wide>Expand editor</button>'+btn(j.tab==="letter"?"Download cover letter PDF":"Download CV PDF","print-doc","sm primary","","download")+'</div></div>';
+ return '<div class="paper-top"><div><div class="small" role="status" data-vault-note>'+esc(vaultMessage)+'</div><button type="button" class="btn sm secondary" data-vault="sync">Save to Firebase</button></div><div><b style="color:#0d766d">'+esc(person(state.active))+'</b><div class="small">'+esc(j.title)+' · '+esc(j.company)+'</div></div><div class="button-group"><button type="button" class="btn sm primary" data-cv-preview>Preview tailored CV</button><button type="button" class="btn sm primary" data-new-letter>Preview new cover letter</button><button class="btn sm secondary" type="button" data-dm="times">Print in Times New Roman</button><button class="btn sm secondary" type="button" data-wide>Expand editor</button>'+btn(j.tab==="letter"?"Download cover letter PDF":"Download CV PDF","print-doc","sm primary","","download")+'</div></div>';
 }
 let expanded=false;
 function expandPaper(value){
@@ -1371,7 +1467,7 @@ function paperSheets(text){
  return fitPages(text,activeStyle()).map((page,i)=>{
   const rows=page.trim().split("\n").map(line=>{
    const m=line.match(/^([\d. ]+) rg BT \/F(\d) ([\d.]+) Tf 1 0 0 1 54 ([\d.]+) Tm <([a-f0-9]*)>/);
-   if(!m)return "";
+   if(!m){const rule=line.match(/0\.55 w 54 ([\d.]+) m/);return rule?'<path d="M54 '+(842-Number(rule[1]))+'h487" stroke="#bbc9d1" stroke-width=".55"/>':""}
    const color=m[1].split(" ").map(x=>Math.round(Number(x)*255)).join(",");
    return '<text x="54" y="'+(842-Number(m[4]))+'" fill="rgb('+color+')" font-size="'+m[3]+'" font-weight="'+(m[2]==="2"?"bold":"normal")+'" xml:space="preserve">'+esc(decode(m[5]))+'</text>';
   }).join("");
@@ -1446,7 +1542,7 @@ document.addEventListener("click",e=>{if(e.target.closest("[data-dismiss-match]"
 // One public listing cache. Scoring, drafts and manual searches stay in the selected browser profile.
 const feedURL="https://learn-finance-6a258-default-rtdb.europe-west1.firebasedatabase.app/publicVacanciesV1";
 const feedKey={"kty":"EC","x":"VAeUXI1AxvFYF_aM8obfZhBgZLjKiMovEbwnceQZ7vs","y":"uM8_clsHt79v1Y0q-j19BiCTT0yS_FR35tCDFt7XclM","crv":"P-256"};
-const cacheName="financepath-public-v1",streams=[0,1].map(()=>({jobs:[],message:""}));
+const cacheName="financepath-public-26-v2",streams=[0,1].map(()=>({jobs:[],message:""}));
 let connection=null,feedStatus="Checking Firebase…",cache={},revisions={},feedStarted=false,feedTimer,feedTask=Promise.resolve();
 const validId=s=>typeof s==="string"&&/^[a-f0-9]{64}$/.test(s);
 async function digestText(s){
@@ -1500,6 +1596,7 @@ function persistCache(){
 async function reconcile(index){
  const updates=Object.entries(index).filter(([id,rev])=>validId(id)&&validId(rev)&&cache[id]?.revision!==rev).slice(-200);
  let failed=0,changed=false;
+ for(const id of Object.keys(cache))if(!index[id]){delete cache[id];changed=true}
  for(const [id,revision] of updates){
   try{
    const r=await fetch(feedURL+"/jobs/"+id+".json",{cache:"no-store",credentials:"omit",referrerPolicy:"no-referrer",signal:AbortSignal.timeout(12000)});
@@ -1587,7 +1684,7 @@ function drawDaily(){
  if(!sources.includes(dailySource))dailySource="";
  $("#dm-source").innerHTML='<option value="">All portals</option>'+sources.map(s=>'<option '+(dailySource===s?'selected':'')+'>'+esc(s)+'</option>').join("");
  const status=$("#dm-status"),open=status.querySelector("details")?.open;
- status.innerHTML='<b>51+ employees only</b> · Companies with unknown or unconfirmed size are hidden.<br><small>'+esc(feedStatus)+' · '+esc(directStatus)+'</small><details '+(open?'open':'')+'><summary>Portal coverage · '+(checkInfo?'Last shared search '+esc(new Date(checkInfo.checkedAt).toLocaleString("en-GB",{timeZone:"Europe/Berlin"}))+' Berlin time':'No verified search report yet')+'</summary><div class="dm-cov">'+(checkInfo?.portals||[]).filter(([n])=>platformDefs.some(([p])=>p.toLowerCase()===n.toLowerCase())).map(([name,s])=>'<div><b>'+esc(name)+'</b><small>'+esc(s)+'</small></div>').join("")+'</div>Refresh checks the shared feed. Portal searches run daily at 08:00 Berlin time. Relative dates are conservative estimates.</details>';
+ status.innerHTML='<b>26+ employees only</b> · Companies with unknown or unconfirmed size are hidden.<br><small>'+esc(feedStatus)+' · '+esc(directStatus)+'</small><details '+(open?'open':'')+'><summary>Portal coverage · '+(checkInfo?'Last shared search '+esc(new Date(checkInfo.checkedAt).toLocaleString("en-GB",{timeZone:"Europe/Berlin"}))+' Berlin time':'No verified search report yet')+'</summary><div class="dm-cov">'+(checkInfo?.portals||[]).filter(([n])=>platformDefs.some(([p])=>p.toLowerCase()===n.toLowerCase())).map(([name,s])=>'<div><b>'+esc(name)+'</b><small>'+esc(s)+'</small></div>').join("")+'</div>Refresh checks the shared feed. Portal searches run daily at 08:00 Berlin time. Relative dates are conservative estimates.</details>';
  dailyRows=all.filter(r=>(dailyAll||!r.outside)&&(!dailySource||r.source===dailySource)&&(!dailyLang||String(r.lang)===dailyLang)&&normal([r.j.title,r.j.company,r.j.description,r.j.city].join(" ")).includes(normal(dailyQuery)));
  const chosen=(manualChoice&&dailyRows.find(r=>r.id===dailyId))||dailyRows[0],scroll=results.querySelector(".dm-list")?.scrollTop||0;
  const count='<p><b>'+dailyRows.length+' of '+all.length+' jobs</b> · '+esc(person(state.active))+' · '+esc(dailyAll||p().types?.length===types.length?'All job types':p().types?.join(", ")||"All job types")+'</p>';
@@ -1598,7 +1695,7 @@ function drawDaily(){
  const score=a=>a.fit==null?"Unrated":a.fit+"%";
  const chips=(arr,gap)=>arr.map(k=>'<span class="dm-chip '+(gap?'dm-gap':'')+'">'+esc(k.name)+'</span>').join("")||"None detected";
  results.innerHTML=count+'<div class="dm-grid"><div class="dm-list">'+dailyRows.map((r,i)=>'<button class="dm-job" data-dm="pick" data-row="'+i+'" aria-pressed="'+(r===chosen)+'"><b>'+score(r.a)+'</b><small>'+esc(r.source)+' · '+Math.floor((nowMs()-Date.parse(r.j.postedAt))/3600000)+'h ago'+(recordFor(r.j)?.cv?' · CV ready':recordFor(r.j)?' · Saved':'')+'</small><strong>'+esc(r.j.title)+'</strong>'+esc(r.j.company)+'<small>'+esc(r.j.city)+' · '+esc(r.j.type)+'</small><small>'+bands[r.lang]+'</small></button>').join("")+'</div><article class="dm-detail"><b>'+score(a)+' keyword coverage · '+esc(source)+'</b><h2>'+esc(j.title)+'</h2>'+esc(j.company)+' · '+esc(j.city)+'<p>'+bands[lang]+(outside?' · Outside preferred job types':'')+(senior?' · Check seniority':'')+'</p>'+eligibilityBox(j,p())+
- (verified?'<p><a target="_blank" rel="noopener noreferrer" href="'+esc(verified.sizeSource)+'">Company size · '+verified.employeeMin+'+ employees ↗</a></p>':'')+'<div class="tools">'+((rec?.cv||rec?.letter||a.hasEvidence&&p().name)?'<button class="btn primary" data-dm="draft">'+(rec?.cv?'View CV':'Create CV')+'</button><button class="btn primary" data-dm="letter" style="background:#193953;border-color:#193953">Cover letter</button>':btn("Add your CV","navigate","primary",'data-page="profiles"'))+(!rec?'<button class="btn secondary" data-dm="save">Save job</button>':'')+externalLink("Original job",j.url)+'</div><small>'+a.matched.length+' of '+a.total+' detected terms supported. Weighted by importance. '+(j.summary?'Based on a summary. Review the original before applying.':'Check the original requirements before applying.')+'</small><h4>Matched in your profile</h4>'+chips(a.matched,false)+'<h4>Missing or unconfirmed</h4>'+chips(a.missing,true)+'<p>Confirm missing skills with an example before adding them.</p>'+(rec?.cv?'<details><summary>Preview saved CV</summary><div style="font:16px/1.45 Times New Roman,serif;white-space:pre-wrap">'+esc(rec.cv)+'</div></details>':'')+(rec?.letter?'<details><summary>Preview saved cover letter</summary><div style="font:16px/1.45 Times New Roman,serif;white-space:pre-wrap">'+esc(rec.letter)+'</div></details>':'')+equivalent(j,a)+projectIdea(a)+'<details><summary>Evidence behind the score</summary>'+a.matched.map(k=>'<p><b>'+esc(k.name)+'</b> '+esc(k.line)+'</p>').join("")+'</details><details open><summary>Job '+(j.summary?'summary':'description')+'</summary><p>'+nl(j.description)+'</p></details></article></div>';
+ (verified?'<p><a target="_blank" rel="noopener noreferrer" href="'+esc(verified.sizeSource)+'">Company size · '+verified.employeeMin+'+ employees ↗</a></p>':'')+'<div class="tools">'+((rec?.cv||rec?.letter||a.hasEvidence&&p().name)?'<button class="btn primary" data-dm="draft">'+(rec?.cv?'View CV':'Create CV')+'</button><button class="btn primary" data-dm="letter" style="background:#193953;border-color:#193953">Cover letter</button>':btn("Add your CV","navigate","primary",'data-page="profiles"'))+(!rec?'<button class="btn secondary" data-dm="save">Save job</button>':'')+externalLink("Original job",j.url)+'</div><small>'+a.matched.length+' of '+a.total+' detected terms supported. Weighted by importance. '+(j.summary?'Based on a summary. Review the original before applying.':'Check the original requirements before applying.')+'</small><h4>Matched in your profile</h4>'+chips(a.matched,false)+'<h4>Missing or unconfirmed</h4>'+chips(a.missing,true)+'<p>Confirm missing skills with an example before adding them.</p>'+(rec?.cv?'<details><summary>Preview saved CV</summary><div style="font:16px/1.45 Times New Roman,serif;white-space:pre-wrap">'+esc(rec.cv)+'</div></details>':'')+(rec?.letter?'<details><summary>Preview saved cover letter</summary><div style="font:16px/1.45 Times New Roman,serif;white-space:pre-wrap">'+esc(rec.letter)+'</div></details>':'')+equivalent(j,a)+projectIdea(a)+'<details><summary>Evidence behind the score</summary>'+a.matched.map(k=>'<p><b>'+esc(k.name)+'</b> '+esc(k.line)+'</p>').join("")+'</details><section class="role-description"><h3>Role and requirements</h3>'+j.description.split(/\n\n+/).map(t=>'<p style="line-height:1.6">'+nl(t)+'</p>').join("")+'</section></article></div>';
  results.querySelector(".dm-list").scrollTop=scroll
 }
 document.addEventListener("input",e=>{if(e.target.id==="dm-q"){dailyQuery=e.target.value;drawDaily()}});
