@@ -326,7 +326,7 @@ function pipelineRows(){
     if(!eligibleTime(j))continue;rows.push({a,j});if(origin)used.add(origin.id);
   }
   for(const j of available){
-    if(used.has(j.id)||(j.deadline&&j.deadline<today()))continue;
+    if(!companyAllowed(j)||used.has(j.id)||(j.deadline&&j.deadline<today()))continue;
     if(j.owner!==undefined&&j.owner!==state.active)continue;
     rows.push({a:null,j});
   }
@@ -489,7 +489,7 @@ function go(r){if(r==="pipeline"&&route!=="pipeline")pipe=pipeDefault();route=r;
 function candidateChange(i){manualChoice=false;dailyId=dailyQuery=dailySource=dailyLang="";dailyAll=false;if(i===state.active||![0,1].includes(i))return;expanded=false;dragFrom=null;clearTimeout(fitTimer);clearTimeout(paperTimer);keepListing(i);showArchive=false;trackerAll=false;trackerFilter="All statuses";pipe=pipeDefault();state.active=i;jobBatch=streams[i].jobs;batchStatus=streams[i].message;save();filter={q:"",city:p().city||"All Germany",type:"All types",domain:"All domains",sort:"Recommended"};modal=null;startInbox(i);render()}
 function stat(label,value,note,icon){return '<div class="card stat"><div class="stat-top"><div class="small" style="font-weight:650">'+esc(label)+'</div><span class="stat-icon">'+ic(icon)+'</span></div><div class="value">'+esc(value)+'</div><div class="small">'+esc(note)+'</div></div>'}
 function jobRow(j){const a=analyze(j,p());return '<div class="job-row"><div class="company-icon">'+esc(initials(j.company))+'</div><div class="job-main"><button class="inline-link job-title" data-act="details" data-id="'+esc(j.id)+'">'+esc(j.title)+'</button><div class="job-meta">'+esc(j.company)+' · '+esc(j.city)+" · "+esc(ageTag(j))+'</div><div class="tags">'+badge(j.type,"blue")+' '+(a.score!==null?badge(a.score+"% keyword match","green"):badge(j.domain))+'</div></div><div class="job-actions">'+btn("Tailor","tailor","sm secondary",'data-id="'+esc(j.id)+'"')+btn(isSaved(j)?"Saved":"Save","save-job","sm",'data-id="'+esc(j.id)+'"',isSaved(j)?"check":"bookmark")+'</div></div>'}
-function recommended(){return pipelineRows().filter(r=>selectedPortal(r.j.url)&&!["Offer","Applied","Interview","Rejected","Withdrawn"].includes(r.stage)).sort((a,b)=>b.rank-a.rank).map(r=>r.j)}
+function recommended(){return pipelineRows().filter(r=>companyAllowed(r.j)&&!["Offer","Applied","Interview","Rejected","Withdrawn"].includes(r.stage)).sort((a,b)=>b.rank-a.rank).map(r=>r.j)}
 function dashboard(){let pr=p(),app=activeApplications(),ana=d().description?analyze(d(),pr):null,complete=profileProgress(pr),checks=[[!!(pr.name&&pr.email),"Add candidate contact details","profiles"],[!!evidence(pr).trim(),"Add CV and experience evidence","profiles"],[!!pr.skills,"Document verified skills","profiles"],[!!d().description,"Add a job description","studio"],[!!d().cv,"Create tailored documents","studio"]];return heading("Career command centre","Your finance career, in focus",person(state.active)+" · "+(pr.target||"Discover and prepare for finance opportunities across Germany."),btn("Find opportunities","navigate","primary",'data-page="jobs"',"search"))+
 '<section class="overview-hero"><div><h2>One profile. A better application for every opportunity.</h2><p>Bring your real experience and a job description together. See the important requirements, identify gaps and prepare a CV and cover letter tailored to each opening.</p><div class="button-group">'+btn(complete?"Edit candidate profile":"Set up your profile","navigate","",'data-page="profiles"',"users")+btn("Open tailoring studio","navigate","secondary",'data-page="studio"',"file")+'</div></div><div class="hero-graphic" aria-hidden="true"><svg viewBox="0 0 210 125" fill="none"><rect x="14" y="15" width="116" height="92" rx="8" fill="#255d67" stroke="#5aa398"/><rect x="38" y="5" width="117" height="93" rx="8" fill="#34747b" stroke="#7ab5ac"/><rect x="62" y="15" width="123" height="100" rx="9" fill="#e1f4ee"/><path d="M75 32h53M75 43h93M75 53h65" stroke="#6b9b99" stroke-width="5" stroke-linecap="round"/><rect x="75" y="67" width="12" height="28" rx="2" fill="#aadbd0"/><rect x="94" y="77" width="12" height="18" rx="2" fill="#aadbd0"/><rect x="113" y="62" width="12" height="33" rx="2" fill="#48aa99"/><rect x="132" y="57" width="12" height="38" rx="2" fill="#087e75"/><circle cx="170" cy="93" r="20" fill="#36b5a0" stroke="#e1f4ee" stroke-width="3"/><path d="m161 93 6 6 11-13" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></div></section>'+
 '<div class="stats">'+stat("Profile readiness",complete+"%","Candidate-specific setup","users")+stat("Saved applications",app.length,"In your pipeline","bookmark")+stat("Keyword match",ana?.score===null||!ana?"—":ana.score+"%","Latest job description","target")+stat("Applications sent",app.filter(a=>["Applied","Interview","Offer","Rejected"].includes(a.status)).length,"Manually confirmed","briefcase")+'</div>'+
@@ -610,7 +610,84 @@ function jobTask(j){
  ];
  return cases.find(x=>x[0].test(text))?.slice(1)
 }
+// Pick a problem from the vacancy. Proposed actions never become past achievements.
+function taskForLetter(j){
+ const choices=[
+ [/kassen|cash reports|cash accounting|branch deposits/i,/payment|mismatch|reconcil|receipt|invoice/i,"A deposit credited to the wrong branch can leave two stores with unexplained differences.","compare the till report with the deposit reference and receipts before asking the store manager about a particular transaction","how your branches resolve differences before closing"],
+ [/asset accounting|anlagenbuch|capitalis|capitaliz|fixed assets/i,/capitaliz|capitalis|fixed asset|invoice|SAP/i,"Whether a purchase can be used independently can change how it belongs in the accounts.","trace the invoice to the equipment record and document the reason for the accounting treatment","how your team reviews purchases before closing the ledger"],
+ [/transfer pricing|verrechnungspreis/i,/analys|compar|financial statement|report/i,"Two businesses can report similar margins while taking quite different risks.","check how a potential comparable earns its revenue and explain any differences that could distort the comparison","how your team selects comparable businesses"],
+ [/steuer|\btax\b/i,/tax|vat|invoice|verification|reconcil/i,"A tax question often starts with a detail on a single invoice.","check the transaction against the supporting records and flag any assumptions for review before preparing the calculation","how you handle unusual transactions for clients"],
+ [/audit|prüfung/i,/audit|reconcil|invoice|recognition|documentation|verification/i,"The part of an audit I find most interesting is following a reported balance back to the transaction that created it.","trace a sample to the ledger and its supporting documents, then record exactly what remains unresolved for the reviewer","the first audit area I could take responsibility for"],
+ [/kyc|aml|onboarding|due diligence/i,/kyc|onboard|identity|aml|document review/i,"A client should not have to send the same document twice because a file changed hands.","check the file against the requirements, separate missing evidence from inconsistencies and explain the next step to the client","how reviewers and client teams handle exceptions together"],
+ [/treasury|liquidity|cash flow/i,/liquidity|cash|reconcil|payment|excel/i,"A cash forecast can change considerably when one large receipt arrives late.","compare expected receipts with bank movements and identify which timing differences affect the next cash decision","how you investigate changes in liquidity forecasts"],
+ [/payable|kreditor|invoice processing/i,/invoice|vat|payment|reconcil/i,"I enjoy finding out why an invoice has stalled before a supplier has to ask about it.","compare the invoice with the order and receipt and send the responsible colleague a precise question about any difference","how your team resolves invoice exceptions"],
+ [/payment|zahlungsverkehr|receivable|debitor/i,/payment|mismatch|reconcil|invoice/i,"A payment can reach the bank on time and still leave a customer showing as overdue.","compare the value date, amount and reference with open items before contacting the customer","how you resolve unmatched payments"],
+ [/credit|risk|kredit/i,/liquidity|financial statement|risk|client assessment/i,"I am interested in how a borrower can show a profit yet struggle to meet the next payment.","compare operating cash flow with upcoming obligations and test which assumptions matter most","how the team documents a credit decision"],
+ [/forecast|planning|fp&a|controlling|analyst|budget/i,/dashboard|analysis|analysing|planning|report|excel/i,"When a result differs from the forecast, I want to know what changed and whether it will happen again.","separate timing effects from recurring changes and show which assumptions need revisiting","which decisions your forecasts inform"],
+ [/consult|beratung|financial services/i,/client|dashboard|analys|report|advis/i,"I enjoy the point in a client discussion when a broad concern becomes a question that the numbers can answer.","agree on the decision the client needs to make, check the underlying data and present the tradeoffs clearly","what a first client assignment would involve"],
+ [/report|ledger|buchhalt|accounting|ifrs/i,/invoice|asset|reconcil|report|ledger|sap/i,"I want a colleague reviewing a balance to be able to follow it all the way back to the original entry.","compare the ledger with the supporting records and document open differences before the close","how your team prepares for the reporting deadline"]
+ ];
+ return choices.find(c=>c[0].test(j.title))||choices.find(c=>c[0].test(j.description))||[null,...roleBrief(j).slice(1,2),roleBrief(j)[3],roleBrief(j)[4],"your priorities for this position"]
+}
 function writeDrafts(j,pr,a){
+ const result=previousDrafts(j,pr,a);
+ if(j.language==="German"||!pr.experience?.trim())return result;
+ const [,re,hook,action,question]=taskForLetter(j);
+ const words=new Set(normal(j.description||"").split(/\s+/).filter(w=>w.length>4));
+ const {facts}=selectedExperience(pr,s=>(re.test(s)?12:0)+[...new Set(normal(s).split(/\s+/))].filter(w=>words.has(w)).length);
+ const end=s=>s.trim().replace(/([^.!?])$/,"$1.");
+ const proof=f=>{
+  const h=f.group.head,org=(h[0]?.split("|")[1]||h[1]||"").split(/[,|]/)[0].replace(/\s*\([^)]*\)/g,"").trim();
+  const v=f.value.replace(/^I /,"");
+  if(!/^(improved|made|delivered|enabled|supported|gave|confirmed|resolved|assess|create|review|maintain|work|performed|prepared|maintained|managed|analysed|analyzed|built|reconciled|developed|processed|verified|checked|tracked|monitored|reduced|investigated|assisted|led|created|reviewed|organised|organized|handled|validated|conducted|advised|implemented|designed|performed|evaluated)\b/i.test(v))return "";
+  return end((org&&!/\d{4}|@/.test(org)&&org.length<65?"At "+org+", I ":"I ")+v[0].toLowerCase()+v.slice(1))
+ };
+ const one=facts.find(f=>f.weight>0&&proof(f));
+ const specifics=[
+  [/payment mismatches/i,/reconcil.*customer account/i,"I investigated payment mismatches by tracing them back through customer accounts","I want to bring the same attention to the point where a payment and its supporting record diverge."],
+  [/invoice/i,/against SAP/i,"I compare invoices with SAP entries to check that the details agree","I particularly enjoy tracing a difference back to the document that explains it."],
+  [/capitaliz/i,/independent usability/i,"I assess whether a purchase qualifies as an asset by considering its cost and whether it can be used independently","I would like to follow that decision through to the figures a reviewer sees."],
+  [/onboarding/i,/kyc/i,"I carried out KYC checks during onboarding","I know how much the next reviewer depends on a clear record of what has been checked."],
+  [/financial statements/i,/liquidity/i,"I examined financial statements and liquidity to support client assessments","I am particularly interested in what the underlying figures tell us about a client’s options."],
+  [/reconcil/i,/resolving discrepancies with stakeholders/i,"I worked with colleagues to resolve discrepancies between account records","I enjoy working with the people behind the figures to find out why a balance changed."]
+ ];
+ const match=f=>specifics.find(([x,y])=>x.test(f.value)&&y.test(f.value));
+ const lead=facts.filter(f=>f.weight>0&&proof(f)&&match(f)&&re.test(f.value)).sort((a,b)=>specifics.indexOf(match(a))-specifics.indexOf(match(b)))[0]||one;
+ const next=facts.find(f=>f.weight>0&&f.group!==lead?.group&&f.value!==lead?.value&&proof(f));
+ const story=lead&&match(lead);
+ const first=story?proof(lead).replace(/\bI .+$/,story[2]+"."):lead?proof(lead):"";
+ const example=achievement(j)||[first,next&&proof(next)].filter(Boolean).join(" ");
+ if(!example)return result;
+ const company=cleanDraft(j.company||""),target=cleanDraft(j.title),contact=[pr.location,pr.phone,pr.email].filter(Boolean).join("   ·   ");
+ const manager=j.manager?.trim()&&/^https:\/\//i.test(j.sourceLink||"")?j.manager.trim():"Hiring Team";
+ const start=pr.availability&&pr.availability!=="As soon as possible"?"I am available from "+pr.availability+".":"I can start as soon as possible.";
+ const custom=j.whyHere?.trim();
+ const opening=custom?end(custom):story&&!achievement(j)?first+" "+hook:hook;
+ const body=custom||!story||achievement(j)?example:next?proof(next):story[3];
+ const work=j.howHelp?.trim()?end(j.howHelp):"At "+company+", I would "+action+".";
+ const date=new Date().toLocaleDateString("en-GB",{day:"numeric",month:"long",year:"numeric",timeZone:"Europe/Berlin"});
+ result.letter=cleanDraft([[pr.name,contact].filter(Boolean).join("\n"),date,company,"Application for "+target,"Dear "+manager+",",opening,body,work,start+" I would welcome a conversation about "+question+".","Kind regards,\n"+pr.name].join("\n\n"));
+ return result
+}
+function previewLetter(){
+ const j=d(),i=state.active,prior=j.letter;
+ if(!j.title?.trim()||!j.company?.trim()||!j.description?.trim()||!p().name||!evidence(p()).trim())return toast("Add the employer, job description and candidate experience first.");
+ const text=writeDrafts(j,focusProfile(p(),j),analyze(j,p())).letter;
+ if(text===prior)return toast("This draft already matches. Add your motivation or an example in the studio to personalise it.");
+ const box=document.createElement("dialog");
+ box.style.cssText="width:min(690px,94vw);max-height:88vh;overflow:auto;border:1px solid #ccd8df;border-radius:16px;padding:24px;color:#192637";
+ box.innerHTML='<h2>Review cover letter</h2><b>'+esc(person(i))+' · '+esc(j.company)+'</b><p style="white-space:pre-wrap;font:17px/1.45 Times New Roman,serif">'+esc(text)+'</p><p>Only the letter will change. Your CV stays as it is.</p><button class="btn secondary" type="button">Keep current letter</button> <button class="btn primary" type="button">Use this letter</button>';
+ box.onclose=()=>box.remove();
+ box.querySelector(".secondary").onclick=()=>box.close();
+ box.querySelector(".primary").onclick=()=>{
+  box.close();
+  if(i!==state.active||j!==d()||prior!==j.letter)return toast("The draft changed. Preview it again.");
+  j.tab="letter";updateText("letter",text);render();expandPaper(true)
+ };
+ document.body.append(box);box.showModal();
+}
+document.addEventListener("click",e=>{if(e.target.closest("[data-new-letter]"))previewLetter()});
+function previousDrafts(j,pr,a){
  if(j.language==="German"||!pr.experience.trim())return originalDrafts(j,pr,a);
  const [,topic,area,why,how]=roleBrief(j);
  const tokens=s=>normal(s).match(/[\p{L}\d]+/gu)||[];
@@ -1104,6 +1181,17 @@ function skillLinks(term){
  }).join("");
 }
 let jobBatch=[],batchStatus="",scanning=false;
+function sizeVerified(j,now=Date.now()){
+ try{
+  const link=new URL(j.sizeSource),age=now-Date.parse(j.sizeChecked);
+  return Number.isSafeInteger(j.employeeMin)&&j.employeeMin>50&&age>=0&&age<=90*86400000&&
+   link.protocol==="https:"&&!link.username&&!link.password&&!link.search&&!link.hash&&link.hostname.includes(".");
+ }catch{return false}
+}
+function companyAllowed(j){
+ if(!selectedPortal(j.url))return false;
+ return Object.values(cache).some(({job})=>job.url===j.url&&job.company===j.company&&sizeVerified(job))
+}
 function selectedPortal(url){try{const u=new URL(url);return u.protocol==="https:"&&/(^|\.)(linkedin\.com|xing\.com|indeed\.(de|com)|stepstone\.de|berlinstartupjobs\.com)$/.test(u.hostname)}catch{return false}}
 
 function batchMatches(pr,source=jobBatch){
@@ -1111,7 +1199,7 @@ function batchMatches(pr,source=jobBatch){
  const aliases=terms.map(t=>[t,...(bank.find(k=>normal(k[0])===normal(t))?.[1]||[])].map(normal));
  const boundary=s=>" "+normal(s).replace(/[^\p{L}\p{N}+#&]+/gu," ").trim()+" ";
  const checks=aliases.map(list=>list.map(boundary).filter(x=>x.trim()));
- return source.filter(j=>selectedPortal(j.url)&&eligibleTime(j)&&(!pr.types?.length||pr.types.length===types.length||pr.types.includes(j.type))).map(j=>{
+ return source.filter(j=>companyAllowed(j)&&eligibleTime(j)&&(!pr.types?.length||pr.types.length===types.length||pr.types.includes(j.type))).map(j=>{
   const text=boundary(j.title+" "+j.description),title=boundary(j.title);
   const hits=terms.filter((t,i)=>checks[i].some(word=>text.includes(word)));
   return {j,hits,rank:hits.length+hits.filter(t=>title.includes(boundary(t))).length*4};
@@ -1250,7 +1338,7 @@ function fitPages(text,style={}){
 }
 function parts(text){return text.split(/\n[ \t]*\n+/)}
 function editorTop(j){
- return '<div class="paper-top"><div><div class="small" role="status" data-vault-note>'+esc(vaultMessage)+'</div><button type="button" class="btn sm secondary" data-vault="sync">Save to Firebase</button></div><div><b style="color:#0d766d">'+esc(person(state.active))+'</b><div class="small">'+esc(j.title)+' · '+esc(j.company)+'</div></div><div class="button-group"><button class="btn sm secondary" type="button" data-dm="times">Print in Times New Roman</button><button class="btn sm secondary" type="button" data-wide>Expand editor</button>'+btn(j.tab==="letter"?"Download cover letter PDF":"Download CV PDF","print-doc","sm primary","","download")+'</div></div>';
+ return '<div class="paper-top"><div><div class="small" role="status" data-vault-note>'+esc(vaultMessage)+'</div><button type="button" class="btn sm secondary" data-vault="sync">Save to Firebase</button></div><div><b style="color:#0d766d">'+esc(person(state.active))+'</b><div class="small">'+esc(j.title)+' · '+esc(j.company)+'</div></div><div class="button-group"><button type="button" class="btn sm primary" data-new-letter>Preview new cover letter</button><button class="btn sm secondary" type="button" data-dm="times">Print in Times New Roman</button><button class="btn sm secondary" type="button" data-wide>Expand editor</button>'+btn(j.tab==="letter"?"Download cover letter PDF":"Download CV PDF","print-doc","sm primary","","download")+'</div></div>';
 }
 let expanded=false;
 function expandPaper(value){
@@ -1374,7 +1462,7 @@ async function verifiedJob(id,revision,packet){
  return {...j,id:"feed:"+id,domain:classifyDomain(j.title),source:boardSource(j.url,new URL(j.url).hostname.replace(/^www\./,"")),proof:"board",summary:true};
 }
 function syncVisible(){queueDocuments();
- const i=state.active,items=[...Object.values(cache).map(x=>x.job),...streams[i].jobs].filter(j=>selectedPortal(j.url)&&eligibleTime(j));
+ const i=state.active,items=[...Object.values(cache).map(x=>x.job),...streams[i].jobs].filter(j=>companyAllowed(j)&&eligibleTime(j));
  jobBatch=[...new Map(items.map(j=>[j.url,j])).values()];batchStatus=streams[i].message;
  if(route==="daily"){drawDaily();scheduleExpiry()} const status=$("#delivery-state");if(status)status.textContent=syncText();
  const el=$("#batch-results");if(el)el.innerHTML=batchPanel();
@@ -1464,7 +1552,7 @@ const bands=["English listed · no German requirement detected","English and Ger
 function dailyMatches(){
  const seen=new Set(),out=[];
  for(const j of [...direct,...jobBatch,...activeApplications()]){
-  if(!selectedPortal(j.url)||!eligibleTime(j)||!safeURL(j.url))continue;
+  if(!companyAllowed(j)||!eligibleTime(j)||!safeURL(j.url))continue;
   const key=normal([j.title,j.company,j.city].join(" "));
   if(seen.has(j.url)||seen.has(key))continue;
   seen.add(j.url);seen.add(key);
@@ -1499,17 +1587,18 @@ function drawDaily(){
  if(!sources.includes(dailySource))dailySource="";
  $("#dm-source").innerHTML='<option value="">All portals</option>'+sources.map(s=>'<option '+(dailySource===s?'selected':'')+'>'+esc(s)+'</option>').join("");
  const status=$("#dm-status"),open=status.querySelector("details")?.open;
- status.innerHTML='<small>'+esc(feedStatus)+' · '+esc(directStatus)+'</small><details '+(open?'open':'')+'><summary>Portal coverage · '+(checkInfo?'Last shared search '+esc(new Date(checkInfo.checkedAt).toLocaleString("en-GB",{timeZone:"Europe/Berlin"}))+' Berlin time':'No verified search report yet')+'</summary><div class="dm-cov">'+(checkInfo?.portals||[]).filter(([n])=>platformDefs.some(([p])=>p.toLowerCase()===n.toLowerCase())).map(([name,s])=>'<div><b>'+esc(name)+'</b><small>'+esc(s)+'</small></div>').join("")+'</div>Refresh checks the shared feed. Portal searches run daily at 08:00 Berlin time. Relative dates are conservative estimates.</details>';
+ status.innerHTML='<b>51+ employees only</b> · Companies with unknown or unconfirmed size are hidden.<br><small>'+esc(feedStatus)+' · '+esc(directStatus)+'</small><details '+(open?'open':'')+'><summary>Portal coverage · '+(checkInfo?'Last shared search '+esc(new Date(checkInfo.checkedAt).toLocaleString("en-GB",{timeZone:"Europe/Berlin"}))+' Berlin time':'No verified search report yet')+'</summary><div class="dm-cov">'+(checkInfo?.portals||[]).filter(([n])=>platformDefs.some(([p])=>p.toLowerCase()===n.toLowerCase())).map(([name,s])=>'<div><b>'+esc(name)+'</b><small>'+esc(s)+'</small></div>').join("")+'</div>Refresh checks the shared feed. Portal searches run daily at 08:00 Berlin time. Relative dates are conservative estimates.</details>';
  dailyRows=all.filter(r=>(dailyAll||!r.outside)&&(!dailySource||r.source===dailySource)&&(!dailyLang||String(r.lang)===dailyLang)&&normal([r.j.title,r.j.company,r.j.description,r.j.city].join(" ")).includes(normal(dailyQuery)));
  const chosen=(manualChoice&&dailyRows.find(r=>r.id===dailyId))||dailyRows[0],scroll=results.querySelector(".dm-list")?.scrollTop||0;
  const count='<p><b>'+dailyRows.length+' of '+all.length+' jobs</b> · '+esc(person(state.active))+' · '+esc(dailyAll||p().types?.length===types.length?'All job types':p().types?.join(", ")||"All job types")+'</p>';
  if(!chosen){results.innerHTML=count+'<div class="dm-detail">No recent jobs match these filters. Try another portal or check coverage above.</div>';return}
  dailyId=chosen.id;
  const {j,a,source,lang,outside,senior}=chosen,rec=recordFor(j);
+ const verified=Object.values(cache).find(x=>x.job.url===j.url&&x.job.company===j.company&&sizeVerified(x.job))?.job;
  const score=a=>a.fit==null?"Unrated":a.fit+"%";
  const chips=(arr,gap)=>arr.map(k=>'<span class="dm-chip '+(gap?'dm-gap':'')+'">'+esc(k.name)+'</span>').join("")||"None detected";
  results.innerHTML=count+'<div class="dm-grid"><div class="dm-list">'+dailyRows.map((r,i)=>'<button class="dm-job" data-dm="pick" data-row="'+i+'" aria-pressed="'+(r===chosen)+'"><b>'+score(r.a)+'</b><small>'+esc(r.source)+' · '+Math.floor((nowMs()-Date.parse(r.j.postedAt))/3600000)+'h ago'+(recordFor(r.j)?.cv?' · CV ready':recordFor(r.j)?' · Saved':'')+'</small><strong>'+esc(r.j.title)+'</strong>'+esc(r.j.company)+'<small>'+esc(r.j.city)+' · '+esc(r.j.type)+'</small><small>'+bands[r.lang]+'</small></button>').join("")+'</div><article class="dm-detail"><b>'+score(a)+' keyword coverage · '+esc(source)+'</b><h2>'+esc(j.title)+'</h2>'+esc(j.company)+' · '+esc(j.city)+'<p>'+bands[lang]+(outside?' · Outside preferred job types':'')+(senior?' · Check seniority':'')+'</p>'+eligibilityBox(j,p())+
- '<div class="tools">'+((rec?.cv||rec?.letter||a.hasEvidence&&p().name)?'<button class="btn primary" data-dm="draft">'+(rec?.cv?'View CV':'Create CV')+'</button><button class="btn primary" data-dm="letter" style="background:#193953;border-color:#193953">Cover letter</button>':btn("Add your CV","navigate","primary",'data-page="profiles"'))+(!rec?'<button class="btn secondary" data-dm="save">Save job</button>':'')+externalLink("Original job",j.url)+'</div><small>'+a.matched.length+' of '+a.total+' detected terms supported. Weighted by importance. '+(j.summary?'Based on a summary. Review the original before applying.':'Check the original requirements before applying.')+'</small><h4>Matched in your profile</h4>'+chips(a.matched,false)+'<h4>Missing or unconfirmed</h4>'+chips(a.missing,true)+'<p>Confirm missing skills with an example before adding them.</p>'+(rec?.cv?'<details><summary>Preview saved CV</summary><div style="font:16px/1.45 Times New Roman,serif;white-space:pre-wrap">'+esc(rec.cv)+'</div></details>':'')+(rec?.letter?'<details><summary>Preview saved cover letter</summary><div style="font:16px/1.45 Times New Roman,serif;white-space:pre-wrap">'+esc(rec.letter)+'</div></details>':'')+equivalent(j,a)+projectIdea(a)+'<details><summary>Evidence behind the score</summary>'+a.matched.map(k=>'<p><b>'+esc(k.name)+'</b> '+esc(k.line)+'</p>').join("")+'</details><details open><summary>Job '+(j.summary?'summary':'description')+'</summary><p>'+nl(j.description)+'</p></details></article></div>';
+ (verified?'<p><a target="_blank" rel="noopener noreferrer" href="'+esc(verified.sizeSource)+'">Company size · '+verified.employeeMin+'+ employees ↗</a></p>':'')+'<div class="tools">'+((rec?.cv||rec?.letter||a.hasEvidence&&p().name)?'<button class="btn primary" data-dm="draft">'+(rec?.cv?'View CV':'Create CV')+'</button><button class="btn primary" data-dm="letter" style="background:#193953;border-color:#193953">Cover letter</button>':btn("Add your CV","navigate","primary",'data-page="profiles"'))+(!rec?'<button class="btn secondary" data-dm="save">Save job</button>':'')+externalLink("Original job",j.url)+'</div><small>'+a.matched.length+' of '+a.total+' detected terms supported. Weighted by importance. '+(j.summary?'Based on a summary. Review the original before applying.':'Check the original requirements before applying.')+'</small><h4>Matched in your profile</h4>'+chips(a.matched,false)+'<h4>Missing or unconfirmed</h4>'+chips(a.missing,true)+'<p>Confirm missing skills with an example before adding them.</p>'+(rec?.cv?'<details><summary>Preview saved CV</summary><div style="font:16px/1.45 Times New Roman,serif;white-space:pre-wrap">'+esc(rec.cv)+'</div></details>':'')+(rec?.letter?'<details><summary>Preview saved cover letter</summary><div style="font:16px/1.45 Times New Roman,serif;white-space:pre-wrap">'+esc(rec.letter)+'</div></details>':'')+equivalent(j,a)+projectIdea(a)+'<details><summary>Evidence behind the score</summary>'+a.matched.map(k=>'<p><b>'+esc(k.name)+'</b> '+esc(k.line)+'</p>').join("")+'</details><details open><summary>Job '+(j.summary?'summary':'description')+'</summary><p>'+nl(j.description)+'</p></details></article></div>';
  results.querySelector(".dm-list").scrollTop=scroll
 }
 document.addEventListener("input",e=>{if(e.target.id==="dm-q"){dailyQuery=e.target.value;drawDaily()}});
@@ -1795,7 +1884,7 @@ function prepareJobs(){
   if(!pr.name.trim()||!(pr.experience.trim()||pr.rawCV.trim()))continue;
   const seen=new Set();
   for(const j of [...direct,...Object.values(cache).map(x=>x.job),...streams[i].jobs]){
-   if(!selectedPortal(j.url)||!eligibleTime(j)||!safeURL(j.url)||!j.description||!j.company||!j.title)continue;
+   if(!companyAllowed(j)||!eligibleTime(j)||!safeURL(j.url)||!j.description||!j.company||!j.title)continue;
    if(pr.types.length&&pr.types.length<types.length&&!pr.types.includes(j.type))continue;
    const key=normal([j.title,j.company,j.city].join(" "));
    if(seen.has(key))continue;seen.add(key);
